@@ -26,7 +26,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
-    timeout-minutes: 40
+    timeout-minutes: 180          # the notification step may wait until 09:00 KST
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -54,7 +54,7 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v4
-      - name: 07:00 notification
+      - name: Notification (each phone at its chosen time, 07:00-09:00)
         if: ${{ !inputs.rebuild }}
         run: python collect/push.py ${{ inputs.force && '--now' || '' }}
         env:
