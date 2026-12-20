@@ -1,0 +1,133 @@
+"""Pull one trading day's data for the brief: KOSPI, KOSDAQ, NASDAQ-100, macro indices.
+Usage: py brief_data.py OUT.json
+
+Source choices, checked 2026-12-19 against published closes (Samsung 178,100 -0.50%, KOSPI 5,150.48):
+- KRX stock prices: yfinance (.KS/.KQ) -- matched. FinanceDataReader's listing (stale snapshot) and
+  DataReader (wrong 12/17 and 12/18 closes) did not, so FDR is used only for names, share counts, sectors.
+- KRX indices: FinanceDataReader KS11/KQ11 -- matched; yfinance ^KS11 lagged a day.
+- US stocks: yfinance daily bars; the latest daily bar can be empty the morning after, so it falls back
+  to the last hourly bar of that session.
+"""
+import sys, json, io, warnings, datetime as dt
+warnings.filterwarnings("ignore")
+import requests, pandas as pd, FinanceDataReader as fdr, yfinance as yf
+
+
+def closes(tickers, ref_index):
+    """Return (date, last close Series, previous close Series) for the session of ref_index's last bar."""
+    day = yf.download(tickers, period="10d", progress=False)["Close"]
+    ref = yf.download(ref_index, period="10d", progress=False)["Close"].dropna()
+    ref = ref.iloc[:, 0] if isinstance(ref, pd.DataFrame) else ref
+    d_last, d_prev = ref.index[-1], ref.index[-2]
+    last = day.loc[d_last] if d_last in day.index else pd.Series(dtype=float)
+    prev = day.loc[d_prev]
+    missing = [t for t in tickers if pd.isna(last.get(t))]
+    if missing:                                   # daily bar not filled yet -> last hourly bar
+        hr = yf.download(missing, period="5d", interval="1h", progress=False)["Close"]
+        hr = hr[hr.index.date == d_last.date()]   # hourly index is in exchange time
+        last = last.copy()
+        for t in missing:
+            s = hr[t].dropna() if t in hr else pd.Series(dtype=float)
+            if len(s): last[t] = s.iloc[-1]
+    return d_last, last, prev, missing
+
+
+def ranges(tickers, d_last):
+    """Day open/high/low and 52-week high/low (from daily bars up to d_last) per ticker."""
+    bars = yf.download(tickers, period="1y", progress=False, group_by="ticker", auto_adjust=False)
+    res = {}
+    for t in tickers:
+        try:
+            b = (bars[t] if isinstance(bars.columns, pd.MultiIndex) else bars).dropna(subset=["Close"])
+            b = b[(b.index <= d_last) & (b.index > Y1)]  # 52 weeks back from the run day, as Investing.com counts
+            if not len(b) or b.index[-1].date() != d_last.date(): continue
+            r = b.iloc[-1]
+            res[t] = {"o": float(r["Open"]), "h": float(r["High"]), "l": float(r["Low"]),
+                      "h52": float(b["High"].max()), "l52": float(b["Low"].min())}
+        except Exception: pass
+    return res
+
+
+def put(row, r, nd):
+    if r: row.update({k: round(v, nd) if nd else int(round(v)) for k, v in r.items()})
+
+
+Y1 = pd.Timestamp(dt.date.today()) - pd.DateOffset(years=1)
+out = {"made": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
+
+# --- Korea
+desc = fdr.StockListing("KRX-DESC").set_index("Code")
+for m, suf, ix in [("KOSPI", ".KS", "KS11"), ("KOSDAQ", ".KQ", "KQ11")]:
+    lst = fdr.StockListing(m)
+    lst = lst[lst["Marcap"] > 0].sort_values("Marcap", ascending=False).head(200)
+    tick = [c + suf for c in lst["Code"]]
+    # session date comes from the official index
+    idx = fdr.DataReader(ix, (dt.date.today() - dt.timedelta(days=14)).isoformat())
+    d_last, d_prev = idx.index[-1], idx.index[-2]
+    day = yf.download(tick, period="10d", progress=False)["Close"]
+    rows = []
+    for r in lst.itertuples():
+        t = r.Code + suf
+        try: p, q = float(day.loc[d_last, t]), float(day.loc[d_prev, t])
+        except Exception: continue
+        if pd.isna(p) or pd.isna(q): continue
+        ind = desc["Industry"].get(r.Code) if r.Code in desc.index else None
+        rows.append({"n": r.Name, "code": r.Code, "p": int(round(p)), "c": round((p / q - 1) * 100, 2),
+                     "cap": round(r.Stocks * p / 1e12, 1), "sec": ind if isinstance(ind, str) else ""})
+    rows.sort(key=lambda x: -x["cap"])
+    rg = ranges([x["code"] + suf for x in rows], d_last)  # all 200: favourites get ranges too
+    for x in rows: put(x, rg.get(x["code"] + suf), 0)
+    y = fdr.DataReader(ix, (d_last - pd.Timedelta(days=370)).date().isoformat())
+    y = y[(y.index <= d_last) & (y.index > Y1)]
+    ixr = {"o": float(y["Open"].iloc[-1]), "h": float(y["High"].iloc[-1]), "l": float(y["Low"].iloc[-1]),
+           "h52": float(y["High"].max()), "l52": float(y["Low"].min())}
+    by = sorted(rows, key=lambda x: -x["c"])
+    out.setdefault("all", {})[m] = rows  # search list for favourites
+    out[m] = {"date": str(d_last.date()), "top": rows[:20], "up": by[:5], "dn": by[-5:][::-1],
+              "adv": sum(x["c"] > 0 for x in rows), "dec": sum(x["c"] < 0 for x in rows), "n": len(rows),
+              "idx": [round(float(v), 2) for v in idx["Close"].tail(6)], "rng": {k: round(v, 2) for k, v in ixr.items()}}
+
+# --- NASDAQ-100
+html = requests.get("https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies",
+                    headers={"User-Agent": "market-brief/0.1"}, timeout=30).text
+tbl = next(t for t in pd.read_html(io.StringIO(html)) if "Ticker" in t.columns)
+tick = [t.replace(".", "-") for t in tbl["Ticker"].tolist()]
+names = dict(zip(tick, tbl["Company"]))
+seccol = next((c for c in tbl.columns if c.startswith("ICB Industry")), None)
+secs = dict(zip(tick, tbl[seccol])) if seccol else {}
+d_last, last, prev, hourly = closes(tick, "^IXIC")
+rows = []
+for t in tick:
+    if pd.isna(last.get(t)) or pd.isna(prev.get(t)): continue
+    try: cap = yf.Ticker(t).fast_info["shares"] * float(last[t]) / 1e9
+    except Exception: cap = 0
+    rows.append({"n": t, "full": str(names.get(t, t)), "p": round(float(last[t]), 2),
+                 "c": round(float((last[t] / prev[t] - 1) * 100), 2), "cap": round(cap), "sec": str(secs.get(t, ""))})
+rows.sort(key=lambda r: -r["cap"])
+rg = ranges([r["n"] for r in rows], d_last)
+for r in rows: put(r, rg.get(r["n"]), 2)
+out["all"]["NASDAQ"] = rows
+by = sorted(rows, key=lambda r: -r["c"])
+out["NASDAQ"] = {"date": str(d_last.date()), "top": rows[:20], "up": by[:5], "dn": by[-5:][::-1],
+                 "adv": sum(r["c"] > 0 for r in rows), "dec": sum(r["c"] < 0 for r in rows), "n": len(rows),
+                 "hourly": len(hourly)}  # >0: some closes are the last hourly bar, not the official close
+
+# --- indices & macro (6 closes for sparklines). Korean indices from FDR (yfinance lags them).
+out["idx"] = []
+for m, lab in [("KOSPI", "코스피"), ("KOSDAQ", "코스닥")]:
+    s = out[m]["idx"]
+    out["idx"].append({"k": m, "n": lab, "v": s[-1], "c": round((s[-1] / s[-2] - 1) * 100, 2),
+                       "d": out[m]["date"], "spark": s, **out[m].pop("rng")})
+IX = {"^IXIC": "나스닥", "^GSPC": "S&P 500", "^SOX": "필라델피아 반도체", "KRW=X": "원/달러",
+      "^TNX": "미 10년물"}  # WTI dropped 2026-12-20: not core to these markets, and CL=F rolls contracts
+ix = yf.download(list(IX), period="10d", progress=False)["Close"]
+for k, lab in IX.items():
+    s = ix[k].dropna().tail(6)
+    out["idx"].append({"k": k, "n": lab, "v": round(float(s.iloc[-1]), 2),
+                       "c": round(float((s.iloc[-1] / s.iloc[-2] - 1) * 100), 2),
+                       "d": str(s.index[-1].date()), "spark": [round(float(x), 2) for x in s]})
+r = ranges(["^IXIC"], pd.Timestamp(out["NASDAQ"]["date"])).get("^IXIC")
+if r: next(i for i in out["idx"] if i["k"] == "^IXIC").update({k: round(v, 2) for k, v in r.items()})
+json.dump(out, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+print("ok", {k: (out[k]["date"], out[k]["top"][0]["n"], out[k]["top"][0]["p"], out[k]["top"][0]["c"])
+             for k in ["KOSPI", "KOSDAQ", "NASDAQ"]})

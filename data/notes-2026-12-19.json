@@ -1,0 +1,25 @@
+{
+ "title": "12월 19일 (토)",
+ "headline": "나스닥 3일째 상승, 코스피는 외국인 매도에 보합",
+ "brief": [
+  {"m": "NASDAQ", "t": "빅테크 3일 연속 상승 · 마이크론은 가이던스 실망에 −6.2%"},
+  {"m": "KOSPI", "t": "외국인 11일 연속 순매도 · 조선·자동차가 지수 방어"},
+  {"m": "KOSDAQ", "t": "바이오 강세 · 다우데이타 상한가"}
+ ],
+ "week": [
+  {"d": "21", "w": "월", "t": "한국 12월 1~20일 수출", "links": [["관세청", "https://www.customs.go.kr/"]]},
+  {"d": "23", "w": "수", "t": "미국 11월 PCE 물가", "s": "한국시간 22:30 · 내구재 주문·신규주택 판매도 발표", "hot": true,
+   "links": [["BEA", "https://www.bea.gov/data/personal-consumption-expenditures-price-index"], ["Census", "https://www.census.gov/manufacturing/m3/release_schedule.html"]]},
+  {"d": "24", "w": "목", "t": "미국 증시 조기 폐장", "s": "현지 13:00 마감 (한국 25일 03:00)", "links": [["Nasdaq", "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule"]]},
+  {"d": "25", "w": "금", "t": "성탄절 · 한국·미국 증시 휴장", "off": true,
+   "links": [["KRX", "https://open.krx.co.kr/contents/MKD/01/0110/01100305/MKD01100305.jsp"], ["Nasdaq", "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule"]]},
+  {"d": "31", "w": "목", "t": "한국 증시 연말 휴장", "off": true, "links": [["KRX", "https://open.krx.co.kr/contents/MKD/01/0110/01100305/MKD01100305.jsp"]]}
+ ],
+ "refs": [
+  ["서울신문 · 코스피 마감", "https://www.seoul.co.kr/news/economy/securities/2026/12/18/20261218500242"],
+  ["뉴스핌 · 조선·자동차 강세", "https://www.newspim.com/news/view/20261218000950"],
+  ["증권경제신문 · 다우데이타", "https://news.jkn.co.kr/post/1176397"],
+  ["Yahoo Finance · 미국 마감", "https://finance.yahoo.com/markets/live/stock-market-today-friday-december-18-dow-sp-500-nasdaq-micron-141321197.html"],
+  ["Nasdaq.com · 마이크론", "https://www.nasdaq.com/articles/stock-market-today-dec-18-micron-stock-finds-its-footing-after-post-earnings-plunge"]
+ ]
+}

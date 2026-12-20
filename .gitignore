@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.env
+# kept on this PC only (notes, mock-ups, test output)
+BRIEF.md
+docs/
+examples/
+prototype/*
+!prototype/brief.template.html
+collect/build_ux.py
+data/notes-test.*
+data/*.before-*.json
+data/snap-*.json
