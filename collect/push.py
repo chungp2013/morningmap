@@ -1,0 +1,86 @@
+"""Send today's 07:00 notification to every subscribed phone (Web Push).
+
+    python collect/push.py          (in GitHub Actions, after the page is live: waits until 07:00 KST)
+    py collect/push.py --now        (send at once)
+    py collect/push.py --test       (send a short test message at once)
+
+Subscriptions: env PUSH_SUBSCRIPTION, one JSON object or a JSON list of them (copied from the app's 알림 sheet).
+Private key: env VAPID_PRIVATE_KEY, or on this PC the copy push_keys.py saved in Credential Manager.
+Sends nothing when today's page was not built (holiday skip) or when either secret is missing.
+"""
+import datetime as dt, json, os, pathlib, sys, time
+from zoneinfo import ZoneInfo
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+URL = "https://chungp2013.github.io/morningmap/"
+KST = ZoneInfo("Asia/Seoul")
+WD = "월화수목금토일"
+MK = [("KOSPI", "코스피"), ("KOSDAQ", "코스닥"), ("^IXIC", "나스닥")]  # keys of data["idx"]
+
+
+def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def sgn(v): return ("+" if v > 0 else "−" if v < 0 else "") + f"{abs(v):.2f}%"
+
+
+def message(today):
+    d = json.load(open(ROOT / "data" / f"brief-{today}.json", encoding="utf-8"))
+    n = json.load(open(ROOT / "data" / f"notes-{today}.json", encoding="utf-8"))
+    kr = dt.date.fromisoformat(d["KOSPI"]["date"])
+    idx = {i["k"]: i for i in d["idx"]}
+    moves = " · ".join(f"{lab} {sgn(idx[k]['c'])}" for k, lab in MK if k in idx)
+    return {"title": f"모닝맵 · {kr.month}/{kr.day} ({WD[kr.weekday()]}) 마감",
+            "body": f"{n['headline']}\n{moves}", "url": URL}
+
+
+def subs():
+    raw = os.environ.get("PUSH_SUBSCRIPTION", "").strip()
+    if not raw: return []
+    s = json.loads(raw)
+    return s if isinstance(s, list) else [s]
+
+
+def vapid_key():
+    k = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+    if not k:
+        sys.path.insert(0, str(ROOT / "collect"))
+        import keystore
+        k = keystore.load("MorningMap/VAPIDPrivateKey") or ""
+    return k
+
+
+def main():
+    from pywebpush import webpush, WebPushException
+    now = dt.datetime.now(KST)
+    today = now.date()
+    if "--test" in sys.argv:
+        msg = {"title": "모닝맵 알림 테스트", "body": "이 알림이 보이면 매일 07:00 알림도 받아요.", "url": URL}
+    else:
+        if not (ROOT / "site" / f"{today}.html").exists():
+            log("no page today (holiday skip) -> no notification"); return 0
+        msg = message(today)
+    S, key = subs(), vapid_key()
+    if not S or not key:
+        log("skip: PUSH_SUBSCRIPTION or VAPID_PRIVATE_KEY not set"); return 0
+    if "--now" not in sys.argv and "--test" not in sys.argv:
+        at = now.replace(hour=7, minute=0, second=0, microsecond=0)
+        if now < at:
+            log(f"waiting until 07:00 KST ({int((at - now).total_seconds())} s)")
+            time.sleep((at - now).total_seconds())
+    ok = 0
+    for i, s in enumerate(S, 1):
+        try:
+            webpush(s, json.dumps(msg, ensure_ascii=False), vapid_private_key=key,
+                    vapid_claims={"sub": URL}, ttl=6 * 3600, headers={"Urgency": "high"})
+            ok += 1
+        except WebPushException as e:
+            code = getattr(e.response, "status_code", None)
+            log(f"phone {i}: failed ({code})" + (" - subscription expired; turn 알림 on again in the app" if code in (404, 410) else ""))
+    log(f"sent to {ok}/{len(S)} phone(s): {msg['title']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main())

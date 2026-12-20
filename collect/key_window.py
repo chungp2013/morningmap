@@ -14,7 +14,7 @@ DATA = HERE.parent / "data"
 
 root = tk.Tk()
 root.title("Anthropic API key · 이 PC의 모든 프로젝트용")
-root.geometry("520x260")
+root.geometry("560x290")
 root.attributes("-topmost", True)
 root.after(1500, lambda: root.attributes("-topmost", False))
 
@@ -69,13 +69,13 @@ def run(_=None):
     threading.Thread(target=work, args=(k,), daemon=True).start()
 
 
-def copy_key():
-    """Put the saved key on the clipboard for pasting into GitHub Secrets; wiped after 60 s."""
-    k = keystore.load()
+def copy_key(target=keystore.TARGET, name="ANTHROPIC_API_KEY"):
+    """Put a saved key on the clipboard for pasting into GitHub Secrets; wiped after 60 s."""
+    k = keystore.load(target)
     if not k:
         status.config(text="저장된 키가 없어요.", fg="#c92a2a"); return
     root.clipboard_clear(); root.clipboard_append(k)
-    status.config(text="📋 복사됨 · GitHub Secret 칸에 Ctrl+V 하세요 (60초 뒤 클립보드에서 지워져요)", fg="#2b8a3e")
+    status.config(text=f"📋 복사됨 · GitHub Secret 이름 {name} 의 값 칸에 Ctrl+V 하세요 (60초 뒤 지워져요)", fg="#2b8a3e")
     def wipe():
         try:
             if root.clipboard_get() == k: root.clipboard_clear(); root.clipboard_append(" ")
@@ -84,7 +84,10 @@ def copy_key():
     root.after(60000, wipe)
 
 
-tk.Button(root, text="저장된 키 복사 (GitHub용)", font=("Malgun Gothic", 10), command=copy_key).pack(pady=(0, 6), before=status)
+row = tk.Frame(root); row.pack(pady=(0, 6), before=status)
+tk.Button(row, text="API 키 복사 (GitHub용)", font=("Malgun Gothic", 10), command=copy_key).pack(side="left", padx=4)
+tk.Button(row, text="알림 키 복사 (GitHub용)", font=("Malgun Gothic", 10),
+          command=lambda: copy_key("MorningMap/VAPIDPrivateKey", "VAPID_PRIVATE_KEY")).pack(side="left", padx=4)
 btn.config(command=run)
 key.bind("<Return>", run)
 root.mainloop()

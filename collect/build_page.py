@@ -50,8 +50,11 @@ if __name__ == "__main__":
     notes = json.load(open(notes_p, encoding="utf-8"))
     logos = enrich(data)
     tpl = (root / "prototype" / "brief.template.html").read_text(encoding="utf-8")
+    vp = root / "app" / "vapid_public.txt"   # Web Push public key (push_keys.py)
+    vapid = vp.read_text().strip() if vp.exists() else None
     html = (tpl.replace("/*__DATA__*/null", js(data))
                .replace("/*__NOTES__*/null", js(notes))
-               .replace("/*__LOGOS__*/null", js(logos)))
+               .replace("/*__LOGOS__*/null", js(logos))
+               .replace("/*__VAPID__*/null", js(vapid)))
     pathlib.Path(out).write_text(html, encoding="utf-8")
     print("wrote", out, len(html) // 1024, "KB,", len(logos), "logos")

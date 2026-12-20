@@ -2,6 +2,7 @@
 
     py collect/run_daily.py            (from the Project 15 folder or anywhere)
     py collect/run_daily.py --force    (build even if no new session, e.g. to test)
+    py collect/run_daily.py --rebuild  (remake the latest page from saved data: no collecting, no API cost)
 
 Writes data/brief-DATE.json, data/notes-DATE.json, site/DATE.html and site/index.html (DATE = today, KST).
 Exit codes: 0 built, or skipped because no market traded since the last brief (holiday);
@@ -84,11 +85,31 @@ def main():
     if r.returncode != 0:
         log("STOP, build failed:", (r.stderr or r.stdout).strip()[-300:])
         return 2
-    shutil.copyfile(page, SITE / "index.html")
+    publish(page)
     log(f"done: {page.name} (notes {mode})")
+    return 0
+
+
+def publish(page):
+    shutil.copyfile(page, SITE / "index.html")
+    for f in (ROOT / "app").iterdir():          # app files: manifest, service worker, icons
+        if f.suffix != ".txt": shutil.copyfile(f, SITE / f.name)
+
+
+def rebuild():
+    """--rebuild: remake the latest page from saved data (new template or app files). No collecting, no API cost."""
+    bp = sorted(p for p in DATA.glob("brief-*.json") if "." not in p.stem[6:])[-1]
+    day = bp.stem[6:]
+    npth, page = DATA / f"notes-{day}.json", SITE / f"{day}.html"
+    SITE.mkdir(exist_ok=True)
+    r = subprocess.run([PY, str(COL / "build_page.py"), str(bp), str(npth), str(page)], cwd=COL, capture_output=True, text=True, encoding="utf-8", env=ENV)
+    if r.returncode != 0:
+        log("STOP, build failed:", (r.stderr or r.stdout).strip()[-300:]); return 2
+    publish(page)
+    log(f"rebuilt {page.name}")
     return 0
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(main())
+    sys.exit(rebuild() if "--rebuild" in sys.argv else main())

@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>모닝맵</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#101318">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="claude:search" content="코스피, 코스닥, 나스닥의 하루를 한 화면에 정리한 모바일 우선 데일리 증시 브리프. 한 줄 요약과 시장별 오늘 고가·저가 범위, 시장별 탭, 시가·고가·저가와 52주 범위, 시총 Top 20 시세 목록, 로고가 들어간 섹터별 시가총액 상위 20 히트맵, 급등·급락 종목, 환율·금리·반도체 지수, 다음 주 일정과 공식 사이트 링크. 시황, 마켓 맵, 증시 히트맵, 모닝 브리핑.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.7.5/dist/css/tabler.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.53.0/dist/tabler-icons.min.css">
@@ -46,6 +50,23 @@ a.ext:hover{color:var(--ink)}
 .brand .mk i{border-radius:2px}
 .when{font-size:13px;color:var(--sub);text-align:right;line-height:1.3}
 .when b{color:var(--ink);font-weight:700}
+.acts{display:flex;align-items:center;gap:6px}
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:36px;min-width:36px;padding:0 10px;border:0;border-radius:999px;background:var(--chip);font-size:13px;font-weight:800;color:var(--ink)}
+.ib i{font-size:18px}
+.ib.on{background:color-mix(in srgb,var(--fav) 22%,transparent);color:var(--ink)}
+.ib.on i{color:var(--fav)}
+.ib.inst{background:var(--ink);color:var(--bg)}
+.nt{display:grid;gap:10px;margin-top:6px}
+.nt .big{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;border:0;border-radius:16px;background:var(--ink);color:var(--bg);font-size:17px;font-weight:800}
+.nt .st{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--chip);font-weight:700}
+.nt .st i{font-size:22px}
+.nt .stp{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+.nt .stp>b{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-size:14px}
+.nt .stp .t{font-weight:700;line-height:1.4}
+.nt .stp code{font-size:13px;font-weight:800;color:var(--ink);background:var(--chip);padding:2px 6px;border-radius:6px}
+.nt .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.nt .row button,.nt .row a{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px;border:0;border-radius:12px;background:var(--chip);font-size:14px;font-weight:700}
+.nt .lnk{border:0;background:none;color:var(--sub);font-size:13px;font-weight:600;text-decoration:underline;padding:8px 0}
 .basis{display:flex;align-items:center;gap:10px;margin:10px 0 4px;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg)}
 .basis .cal{flex:none;width:38px;height:40px;border-radius:9px;background:var(--bg);color:var(--ink);display:grid;place-items:center;align-content:center;line-height:1}
 .basis .cal small{font-size:10px;font-weight:800;color:var(--up)}
@@ -305,7 +326,9 @@ a.ext:hover{color:var(--ink)}
 <div class="wrap">
   <div class="bar">
     <div class="brand"><span class="mk" aria-hidden="true"><i style="background:var(--up)"></i><i style="background:#868e96"></i><i style="background:#868e96"></i><i style="background:var(--dn)"></i></span>모닝맵</div>
-    <div class="when"><b id="date"></b></div>
+    <div class="acts"><button type="button" class="ib inst" id="inst" hidden><i class="ti ti-download" aria-hidden="true"></i>앱 설치</button>
+      <button type="button" class="ib" id="bell" aria-label="07:00 알림"><i class="ti ti-bell" aria-hidden="true"></i><span id="bellT">07:00</span></button>
+      <div class="when"><b id="date"></b></div></div>
   </div>
 
   <header class="hero">
@@ -684,6 +707,46 @@ function syncStar(){const b=$('shFav');if(!b||!shS)return;const on=isFav(shS.id)
 function closeSheet(){$('sheet').hidden=true;lastFocus&&lastFocus.focus&&lastFocus.focus()}
 $('sheet').addEventListener('click',e=>{if(e.target.closest('#shFav'))favToggle(shS);else if(e.target.id==='sheet'||e.target.closest('#shClose'))closeSheet()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeSheet()});
+
+// app: install button, offline worker, 07:00 notifications
+const VAPID=/*__VAPID__*/null;
+const SECRET_URL='https://github.com/chungp2013/morningmap/settings/secrets/actions/new';
+let swReg=null,instEv=null;
+const canPush='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&!!VAPID;
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').then(r=>{swReg=r;bellState()}).catch(()=>{});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('inst').hidden=false});
+addEventListener('appinstalled',()=>{$('inst').hidden=true;toast('홈 화면에 모닝맵 설치됨')});
+$('inst').addEventListener('click',async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice;instEv=null;$('inst').hidden=true});
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function getSub(){const r=swReg||await navigator.serviceWorker.ready;swReg=r;return r.pushManager.getSubscription()}
+async function bellState(){if(!canPush)return;const s=await getSub().catch(()=>null);$('bell').classList.toggle('on',!!s);$('bellT').textContent=s?'켜짐':'07:00'}
+async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){prompt('복사해서 쓰세요',t)}}
+async function openBell(){
+  lastFocus=document.activeElement;shS=null;
+  const head=`<div class="grab"></div><div class="d-flex justify-content-between align-items-start gap-2"><h3 class="m-0" id="shName" style="font-size:22px;font-weight:800">매일 07:00 알림</h3>
+<button type="button" class="x" id="shClose" aria-label="닫기"><i class="ti ti-x"></i></button></div>`;
+  let body;
+  if(!canPush)body=`<div class="st"><i class="ti ti-device-mobile-off"></i>Android Chrome에서 열어 주세요</div>`;
+  else if(Notification.permission==='denied')body=`<div class="st"><i class="ti ti-bell-off"></i><span>알림이 차단돼 있어요<br><small class="sub">Chrome ⋮ → 설정 → 사이트 설정 → 알림 → 허용</small></span></div>`;
+  else{const s=await getSub().catch(()=>null);
+    body=!s?`<button type="button" class="big" id="ntOn"><i class="ti ti-bell-ringing"></i>알림 켜기</button>`
+    :`<div class="st"><i class="ti ti-circle-check" style="color:var(--kosdaq)"></i>이 폰 알림 켜짐</div>
+<div class="stp"><b>1</b><div><div class="t">이 폰 등록 정보 복사</div><div class="row"><button type="button" id="ntCopy"><i class="ti ti-copy"></i>복사</button></div></div></div>
+<div class="stp"><b>2</b><div><div class="t">GitHub에 붙여넣기 · 이름 <code>PUSH_SUBSCRIPTION</code></div><div class="row"><button type="button" id="ntName"><i class="ti ti-copy"></i>이름 복사</button><a href="${SECRET_URL}" target="_blank" rel="noopener">GitHub 열기 ${EXT}</a></div></div></div>
+<div class="stp"><b>3</b><div><div class="t">테스트</div><div class="row"><button type="button" id="ntTest"><i class="ti ti-bell"></i>이 폰에 알림 보내기</button></div></div></div>
+<button type="button" class="lnk" id="ntOff">알림 끄기</button>`}
+  $('pan').innerHTML=head+`<div class="nt">${body}</div>`;$('sheet').hidden=false;$('shClose').focus();
+}
+$('bell').addEventListener('click',openBell);
+$('pan').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='ntOn'){b.disabled=true;try{
+      if(await Notification.requestPermission()!=='granted'){openBell();return}
+      const r=swReg||await navigator.serviceWorker.ready;await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+      await bellState();openBell()}catch(err){b.disabled=false;toast('알림을 켜지 못했어요')}}
+  else if(b.id==='ntCopy'){const s=await getSub();if(s)copy(JSON.stringify(s),'등록 정보 복사됨')}
+  else if(b.id==='ntName')copy('PUSH_SUBSCRIPTION','이름 복사됨')
+  else if(b.id==='ntTest'){const r=swReg||await navigator.serviceWorker.ready;r.showNotification('모닝맵 알림 테스트',{body:NOTES.headline,icon:'icon-192.png',badge:'badge-96.png',tag:'test'})}
+  else if(b.id==='ntOff'){const s=await getSub();if(s)await s.unsubscribe();await bellState();openBell()}});
 
 let start=fromHash();if(!start){try{start=localStorage.getItem('mb.market')}catch(e){}}
 drawFavBar();

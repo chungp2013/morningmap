@@ -1,5 +1,6 @@
 # 모닝맵: every Tue-Sat 06:40 KST (after the Mon-Fri NASDAQ sessions), build the brief, save it in the repo,
-# and publish site/ to GitHub Pages (https://<user>.github.io/morningmap/). Pages source must be "GitHub Actions".
+# publish site/ to GitHub Pages, then send the 07:00 phone notification.
+# Pages (https://<user>.github.io/morningmap/). Pages source must be "GitHub Actions".
 name: morning-brief
 on:
   schedule:
@@ -8,6 +9,10 @@ on:
     inputs:
       force:
         description: "Build even if there is no new trading session (first run, tests)"
+        type: boolean
+        default: false
+      rebuild:
+        description: "Only remake the latest page from saved data (no new data, no API cost, no notification)"
         type: boolean
         default: false
 permissions:
@@ -30,7 +35,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Collect, write, build
-        run: python collect/run_daily.py ${{ inputs.force && '--force' || '' }}
+        run: python collect/run_daily.py ${{ inputs.force && '--force' || '' }} ${{ inputs.rebuild && '--rebuild' || '' }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TZ: Asia/Seoul
@@ -49,3 +54,10 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v4
+      - name: 07:00 notification
+        if: ${{ !inputs.rebuild }}
+        run: python collect/push.py ${{ inputs.force && '--now' || '' }}
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          TZ: Asia/Seoul
