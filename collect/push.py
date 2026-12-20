@@ -81,7 +81,7 @@ def main():
                 time.sleep((at - now).total_seconds())
         try:
             webpush(sub, json.dumps(msg, ensure_ascii=False), vapid_private_key=key,
-                    vapid_claims={"sub": URL}, ttl=6 * 3600, headers={"Urgency": "high"})
+                    vapid_claims={"sub": "https://chungp2013.github.io"}, ttl=6 * 3600, headers={"Urgency": "high"})
             ok += 1
             log(f"phone {i}: sent ({t})")
         except WebPushException as e:

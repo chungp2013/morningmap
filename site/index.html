@@ -8,7 +8,6 @@
 <meta name="theme-color" content="#101318">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="claude:search" content="코스피, 코스닥, 나스닥의 하루를 한 화면에 정리한 모바일 우선 데일리 증시 브리프. 한 줄 요약과 시장별 오늘 고가·저가 범위, 시장별 탭, 시가·고가·저가와 52주 범위, 시총 Top 20 시세 목록, 로고가 들어간 섹터별 시가총액 상위 20 히트맵, 급등·급락 종목, 환율·금리·반도체 지수, 다음 주 일정과 공식 사이트 링크. 시황, 마켓 맵, 증시 히트맵, 모닝 브리핑.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.7.5/dist/css/tabler.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.53.0/dist/tabler-icons.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -77,13 +76,6 @@ a.ext:hover{color:var(--ink)}
 .chips button:disabled{opacity:.4}
 .sbtn:disabled{opacity:.4}
 .sbtn{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:38px;padding:0 14px;border:0;border-radius:11px;background:var(--card);font-size:14px;font-weight:700}
-.warn{border-radius:16px;padding:12px 14px;background:color-mix(in srgb,var(--fav) 16%,var(--card));border:1px solid color-mix(in srgb,var(--fav) 45%,transparent)}
-.warn>b{display:flex;align-items:center;gap:6px;font-size:15px}
-.stp{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:center;margin-top:10px}
-.stp>i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-size:12px;font-style:normal;font-weight:800}
-.stp .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.stp code{font-size:12.5px;font-weight:800;color:var(--ink);background:var(--card);padding:3px 6px;border-radius:6px}
-.okn{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--kosdaq);margin-top:6px}
 .basis{display:flex;align-items:center;gap:10px;margin:10px 0 4px;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg)}
 .basis .cal{flex:none;width:38px;height:40px;border-radius:9px;background:var(--bg);color:var(--ink);display:grid;place-items:center;align-content:center;line-height:1}
 .basis .cal small{font-size:10px;font-weight:800;color:var(--up)}
@@ -727,7 +719,6 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeShee
 
 // app: install button, offline worker, settings (notification on/off + time, theme, start screen)
 const VAPID="BPpqt3sIxyMQI3hdfQrvwvYEARbGRyg3gXu4Fb_wZPuAjh_ZHFbaeE0i2bLgPQHL7Z7SfBdsXqAo_qirBNI-fP0";
-const SECRET_NEW='https://github.com/chungp2013/morningmap/settings/secrets/actions/new',SECRET_EDIT='https://github.com/chungp2013/morningmap/settings/secrets/actions/PUSH_SUBSCRIPTION';
 const TIMES=['07:00','07:30','08:00','08:30','09:00'];
 const ls={g:(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}},s:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 let swReg=null,instEv=null;
@@ -739,7 +730,7 @@ addEventListener('appinstalled',()=>{$('inst').hidden=true;toast('홈 화면에 
 $('inst').addEventListener('click',async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice;instEv=null;$('inst').hidden=true});
 const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
 async function getSub(){if(!canPush)return null;const r=swReg||await navigator.serviceWorker.ready;swReg=r;return r.pushManager.getSubscription()}
-// what the server needs from this phone: its push address and the chosen time
+// this phone's push address + chosen time (copied by a long press on the 설정 title, for one-time registration)
 async function record(){const s=await getSub().catch(()=>null);return s?JSON.stringify({t:ls.g('mb.ntime','07:00'),s}):''}
 async function bellState(){const s=await getSub().catch(()=>null);$('bell').classList.toggle('on',!!s);
   $('bellI').className='ti '+(s?'ti-bell-ringing':'ti-settings');$('bellT').textContent=s?ls.g('mb.ntime','07:00'):'설정'}
@@ -747,34 +738,25 @@ async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}c
 const chip=(v,cur,lab,dis)=>`<button type="button" data-v="${v}" aria-pressed="${v===cur}"${dis?' disabled':''}>${lab||v}</button>`;
 async function openSettings(){
   lastFocus=document.activeElement;shS=null;
-  const s=await getSub().catch(()=>null),on=!!s,t=ls.g('mb.ntime','07:00'),rec=on?await record():'',saved=ls.g('mb.saved',''),
+  const s=await getSub().catch(()=>null),on=!!s,t=ls.g('mb.ntime','07:00'),
     denied=canPush&&Notification.permission==='denied',th=ls.g('mb.theme','auto'),st=ls.g('mb.start','last');
-  const need=on&&rec!==saved;
   $('pan').innerHTML=`<div class="grab"></div><div class="d-flex justify-content-between align-items-center gap-2 mb-2"><h3 class="m-0" id="shName" style="font-size:22px;font-weight:800">설정</h3>
 <button type="button" class="x" id="shClose" aria-label="닫기"><i class="ti ti-x"></i></button></div>
 <div class="set">
 <section><h4>알림</h4><div class="grp">
- <div class="srow"><span><b>매일 브리프 알림</b><small>${!canPush?'Android Chrome에서 열면 쓸 수 있어요':denied?'Chrome 설정 → 사이트 설정 → 알림에서 허용해 주세요':'장 마감 요약 · 누르면 앱이 열려요'}</small></span>
+ <div class="srow"><span><b>매일 브리프 알림</b>${!canPush?'<small>Android Chrome에서 쓸 수 있어요</small>':denied?'<small>Chrome 사이트 설정에서 알림을 허용해 주세요</small>':''}</span>
   <button type="button" class="sw" role="switch" id="swN" aria-label="매일 브리프 알림" aria-checked="${on}"${!canPush||denied?' disabled':''}></button></div>
  <div class="srow col"><b>알림 시간</b><div class="chips" id="tms">${TIMES.map(v=>chip(v,t,'',!on)).join('')}</div></div>
- <div class="srow"><span><b>테스트 알림</b><small>이 기기에 바로 하나 보내요</small></span><button type="button" class="sbtn" id="ntTest"${on?'':' disabled'}><i class="ti ti-send"></i>보내기</button></div>
-</div>
-${need?`<div class="warn mt-2"><b><i class="ti ti-cloud-upload"></i>서버에 저장해야 알림이 와요</b>
- <div class="stp"><i>1</i><div class="row"><button type="button" class="sbtn" id="ntCopy"><i class="ti ti-copy"></i>설정 복사</button></div></div>
- <div class="stp"><i>2</i><div class="row"><a class="sbtn" href="${saved?SECRET_EDIT:SECRET_NEW}" target="_blank" rel="noopener">GitHub 열기 ${EXT}</a><span class="sub" style="font-size:12.5px">이름 <code>PUSH_SUBSCRIPTION</code>에 붙여넣기</span></div></div>
- <div class="stp"><i>3</i><div class="row"><button type="button" class="sbtn" id="ntSaved"><i class="ti ti-check"></i>저장했어요</button></div></div></div>`
- :on?`<div class="okn"><i class="ti ti-circle-check"></i>매일 ${t}에 알림이 와요</div>`:''}
-</section>
+ <div class="srow"><b>테스트 알림</b><button type="button" class="sbtn" id="ntTest"${on?'':' disabled'}><i class="ti ti-send"></i>보내기</button></div>
+</div></section>
 <section><h4>화면</h4><div class="grp">
  <div class="srow col"><b>테마</b><div class="chips c3" id="ths">${chip('auto',th,'자동')}${chip('light',th,'라이트')}${chip('dark',th,'다크')}</div></div>
  <div class="srow col"><b>시작 화면</b><div class="chips c3" id="sts">${chip('last',st,'마지막 본 곳')}${chip('KOSPI',st,'코스피')}${chip('FAV',st,'관심')}</div></div>
 </div></section>
-<section><h4>정보</h4><div class="grp">
- <div class="srow"><b>데이터 기준</b><span class="v">${md(DATA.KOSPI.date)} 한국 · ${md(DATA.NASDAQ.date)} 미국 마감</span></div>
- <div class="srow"><b>업데이트</b><span class="v">화~토 06:40</span></div>
- <div class="srow"><b>앱 버전</b><span class="v">1.0${standalone?' · 설치됨':''}</span></div>
-</div></section>
 </div>`;
+  let lp;const h=$('shName');
+  h.addEventListener('pointerdown',()=>{lp=setTimeout(async()=>{const r=await record();if(r)copy(r,'등록 코드 복사됨')},900)});
+  ['pointerup','pointerleave','pointercancel'].forEach(k=>h.addEventListener(k,()=>clearTimeout(lp)));
   $('sheet').hidden=false;$('shClose').focus();
 }
 $('bell').addEventListener('click',openSettings);
@@ -782,15 +764,13 @@ $('pan').addEventListener('click',async e=>{const b=e.target.closest('button');i
   const grp=b.parentElement.id;
   if(b.id==='swN'){b.disabled=true;try{
       const s=await getSub();
-      if(s){await s.unsubscribe();ls.s('mb.saved',null);toast('알림 꺼짐')}
+      if(s){await s.unsubscribe();toast('알림 꺼짐')}
       else{if(await Notification.requestPermission()!=='granted'){openSettings();return}
         const r=swReg||await navigator.serviceWorker.ready;await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});toast('알림 켜짐')}
       await bellState();openSettings()}catch(err){toast('알림을 바꾸지 못했어요');openSettings()}}
   else if(grp==='tms'){ls.s('mb.ntime',b.dataset.v);await bellState();openSettings()}
   else if(grp==='ths'){const v=b.dataset.v;ls.s('mb.theme',v==='auto'?null:v);if(v==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v;openSettings()}
   else if(grp==='sts'){ls.s('mb.start',b.dataset.v);openSettings()}
-  else if(b.id==='ntCopy')copy(await record(),'설정 복사됨 · GitHub에 붙여넣기')
-  else if(b.id==='ntSaved'){ls.s('mb.saved',await record());toast('저장 완료');openSettings()}
   else if(b.id==='ntTest'){const r=swReg||await navigator.serviceWorker.ready;r.showNotification('모닝맵 알림 테스트',{body:NOTES.headline,icon:'icon-192.png',badge:'badge-96.png',tag:'test'})}});
 
 let start=fromHash();if(!start){const st=ls.g('mb.start','last');start=st==='last'?ls.g('mb.market','KOSPI'):st}
