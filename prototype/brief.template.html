@@ -76,13 +76,15 @@ a.ext:hover{color:var(--ink)}
 .chips button:disabled{opacity:.4}
 .sbtn:disabled{opacity:.4}
 .sbtn{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:38px;padding:0 14px;border:0;border-radius:11px;background:var(--card);font-size:14px;font-weight:700}
-.basis{display:flex;align-items:center;gap:10px;margin:10px 0 4px;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg)}
+.basis{display:flex;align-items:center;gap:10px;margin:0;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg)}
 .basis .cal{flex:none;width:38px;height:40px;border-radius:9px;background:var(--bg);color:var(--ink);display:grid;place-items:center;align-content:center;line-height:1}
 .basis .cal small{font-size:10px;font-weight:800;color:var(--up)}
 .basis .cal b{font-size:19px;font-weight:900;letter-spacing:-.03em}
 .basis .t{font-size:17px;font-weight:800;letter-spacing:-.02em;line-height:1.25}
 .basis .t span{display:block;font-size:12px;font-weight:600;opacity:.72;letter-spacing:0}
-.hero h1{font-size:clamp(24px,6.6vw,36px);line-height:1.2;font-weight:800;letter-spacing:-.03em;margin:10px 0 14px;text-wrap:balance}
+.hero{font-size:clamp(23px,6.4vw,30px);line-height:1.25;font-weight:800;letter-spacing:-.03em;margin:4px 2px 0;text-wrap:balance;word-break:keep-all}
+.xax{display:flex;justify-content:space-between;margin:-2px 0 2px;font-size:11.5px;font-weight:700;color:var(--sub)}
+.xax span:last-child{color:var(--ink);font-weight:800}
 .brief{display:grid;gap:8px}
 .bl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px 8px 8px;border:1px solid var(--line);border-radius:16px;background:var(--card);text-align:left}
 .bl .tg{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:64px;padding:5px 6px;border-radius:11px;background:color-mix(in srgb,var(--m) 14%,transparent);line-height:1.15}
@@ -114,37 +116,36 @@ a.ext:hover{color:var(--ink)}
 .rl .lo b{color:var(--dn)}.rl .hi b{color:var(--up)}
 .rcap{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--sub)}
 
-/* market tabs */
-.tabs{position:sticky;top:0;z-index:30;margin:18px -16px 0;padding:8px 16px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px)}
-.tabs .in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.tab.fv .t1 .star{color:var(--fav);font-size:15px}
-@media(max-width:420px){.tab{padding:9px 9px 10px}.tab .t1 em{display:none}}
-.tab{position:relative;display:grid;gap:1px;justify-items:start;padding:9px 12px 10px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:left;overflow:hidden;min-height:60px}
+/* app shell: top bar (+ market switcher on 지도/시세), one pane per tab, fixed bottom tab bar */
+.top{position:sticky;top:0;z-index:30;margin:0 -16px;padding:0 16px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px)}
+.top .trow{display:flex;align-items:center;justify-content:space-between;gap:8px;height:56px;padding-top:env(safe-area-inset-top)}
+.ttl{display:flex;align-items:center;gap:8px;margin:0;font-size:21px;font-weight:800;letter-spacing:-.02em}
+.asof{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:999px;background:var(--chip);font-size:12.5px;font-weight:800;white-space:nowrap}
+.asof i{font-size:14px;color:var(--sub)}
+.mseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px 0 10px}
+.tab{position:relative;display:grid;gap:1px;justify-items:start;padding:7px 11px 8px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:left;overflow:hidden;min-height:50px}
 .tab .t1{display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px}
-.tab .t1 em{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.04em;padding:1px 5px;border-radius:5px;background:var(--chip);color:var(--sub)}
 .tab .t2{font-size:13px;font-weight:700}
 .tab::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--m);transform:scaleX(0);transition:transform .25s}
-.tab[aria-selected=true]{border-color:color-mix(in srgb,var(--m) 55%,var(--line));background:color-mix(in srgb,var(--m) 9%,var(--card))}
+.tab[aria-selected=true]{border-color:color-mix(in srgb,var(--m) 55%,var(--line));background:color-mix(in srgb,var(--m) 10%,var(--card))}
 .tab[aria-selected=true]::after{transform:scaleX(1)}
-.tab[aria-selected=true] .t1 em{background:var(--m);color:#fff}
 .tab[aria-selected=false] .t1{color:var(--sub)}
-
-@media(max-width:991px){
-  .tabs{position:fixed;top:auto;bottom:0;left:0;right:0;margin:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);
-    background:color-mix(in srgb,var(--card) 90%,transparent);transform:translateY(110%);transition:transform .25s ease;box-shadow:0 -6px 20px rgba(0,0,0,.06)}
-  .tabs.on{transform:none}
-  .tabs .in{max-width:560px;margin:0 auto}
-  .tab{min-height:52px}
-  .wrap{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
-  .lay{margin-top:14px}
-}
-
-/* layout */
-.lay{display:grid;gap:14px;margin-top:6px}
-@media(min-width:992px){
-  .lay{grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start}
-  .lay .side{display:grid;gap:14px}
-}
+.pane{display:grid;gap:14px;padding-top:4px}
+.wrap{max-width:560px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.tbar{position:fixed;left:0;right:0;bottom:0;z-index:40;border-top:1px solid var(--line);padding:4px 8px env(safe-area-inset-bottom);
+  background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);user-select:none}
+.tbar .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.tb{display:grid;justify-items:center;align-content:center;gap:3px;min-height:64px;border:0;background:none;color:var(--sub);font-size:12px;font-weight:700}
+.tb .ic{width:60px;height:32px;border-radius:999px;display:grid;place-items:center;font-size:23px;transition:background .2s,color .2s}
+.tb .ic .star{font-size:21px}
+.tb[aria-selected=true]{color:var(--ink);font-weight:800}
+.tb[aria-selected=true] .ic{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}
+.idl{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 2px}
+.idl b{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.idl .chg{font-size:14px}
+.idl small{font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap}
+#p-map .map{aspect-ratio:auto;height:480px}
+.idl>span{white-space:nowrap}
 .col{display:grid;gap:14px}
 
 /* market card */
@@ -278,13 +279,6 @@ a.ext:hover{color:var(--ink)}
 .x{width:40px;height:40px;border:0;border-radius:50%;background:var(--chip);display:grid;place-items:center;font-size:18px}
 
 /* favourites */
-.favbar{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;padding:9px 12px 9px 10px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:var(--shadow);text-align:left;min-height:52px}
-.favbar .st{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--fav) 20%,transparent);color:var(--fav);font-size:18px}
-.favbar>b{flex:none;font-size:15px;font-weight:800}
-.favbar .ch{display:flex;gap:6px;overflow:hidden;flex:1;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
-.favbar .ch span{flex:none;font-size:13px;font-weight:700;padding:4px 8px;border-radius:8px;background:var(--chip);white-space:nowrap}
-.favbar .ch span b{font-weight:800;margin-left:4px}
-.favbar>i{flex:none;color:var(--sub);margin-left:auto}
 .srch{position:relative;margin-bottom:6px}
 .sbox{display:flex;align-items:center;gap:8px;height:50px;padding:0 4px 0 14px;border-radius:14px;background:var(--chip);border:1.5px solid transparent;transition:border-color .15s,background .15s}
 .sbox:focus-within{border-color:var(--fav);background:var(--card)}
@@ -333,70 +327,74 @@ a.ext:hover{color:var(--ink)}
 </head>
 <body>
 <div class="wrap">
-  <div class="bar">
-    <div class="brand"><span class="mk" aria-hidden="true"><i style="background:var(--up)"></i><i style="background:#868e96"></i><i style="background:#868e96"></i><i style="background:var(--dn)"></i></span>모닝맵</div>
-    <div class="acts"><button type="button" class="ib inst" id="inst" hidden><i class="ti ti-download" aria-hidden="true"></i>앱 설치</button>
-      <button type="button" class="ib" id="bell" aria-label="설정"><i class="ti ti-settings" aria-hidden="true" id="bellI"></i><span id="bellT">설정</span></button>
-      <div class="when"><b id="date"></b></div></div>
+  <div class="top">
+    <div class="trow">
+      <h1 class="ttl" id="ttl"></h1>
+      <div class="acts"><span class="asof num" id="asof"></span>
+        <button type="button" class="ib inst" id="inst" hidden><i class="ti ti-download" aria-hidden="true"></i>설치</button>
+        <button type="button" class="ib" id="bell" aria-label="설정"><i class="ti ti-settings" aria-hidden="true" id="bellI"></i><span id="bellT" hidden></span></button></div>
+    </div>
+    <div class="mseg" id="tabs" role="tablist" aria-label="시장 선택" hidden></div>
   </div>
 
-  <header class="hero">
+  <section class="pane" id="p-brief" aria-label="브리프">
     <div class="basis" id="basis"></div>
-    <h1 id="headline"></h1>
+    <h2 class="hero" id="headline"></h2>
     <div class="sb" id="sb"></div>
-    <button type="button" class="favbar" id="favbar"></button>
-  </header>
+    <section class="card" aria-labelledby="glH">
+      <div class="h"><h2 id="glH">글로벌 지표</h2></div>
+      <div class="glb" id="glb"></div>
+    </section>
+    <section class="card" aria-labelledby="wkH">
+      <div class="h"><h2 id="wkH">다음 주 일정</h2></div>
+      <div id="week"></div>
+    </section>
+  </section>
 
-  <nav class="tabs" aria-label="시장 선택"><div class="in" role="tablist" id="tabs"></div></nav>
+  <section class="pane" id="p-map" aria-label="지도" hidden>
+    <div class="idl" id="idl"></div>
+    <div class="map" id="map"></div>
+    <div class="lgd" id="lgd" aria-hidden="true"></div>
+  </section>
 
-  <div class="lay">
-    <div class="col" id="mkt">
-      <section class="card" aria-labelledby="mapH">
-        <div class="h"><h2 id="mapH">시가총액 Top 20</h2></div>
-        <div class="map" id="map"></div>
-        <div class="lgd" id="lgd" aria-hidden="true"></div>
-      </section>
-      <section class="card mcard" id="mcard" aria-live="polite"></section>
-      <section class="card" aria-labelledby="t20H">
-        <div class="h"><h2 id="t20H">Top 20 시세</h2>
-          <div class="seg2" id="sort"><button type="button" aria-pressed="true" data-v="cap">시총순</button><button type="button" aria-pressed="false" data-v="chg">등락순</button></div></div>
-        <div class="t20h" aria-hidden="true"><span>#</span><span></span><span>종목 · 종가</span><span>등락 · 오늘 범위</span></div>
-        <div id="t20"></div>
-        <button type="button" class="more" id="t20more" hidden></button>
-      </section>
-    </div>
-    <div class="col" id="fav" hidden>
-      <section class="card" aria-labelledby="favH">
-        <div class="h"><h2 id="favH">관심 종목</h2>
-          <div class="seg2" id="fsort"><button type="button" aria-pressed="true" data-v="add">등록순</button><button type="button" aria-pressed="false" data-v="chg">등락순</button></div></div>
-        <div class="srch">
-          <label class="sbox"><i class="ti ti-search" aria-hidden="true"></i>
-            <input id="q" type="search" placeholder="종목명 · 초성 · 코드 · 티커" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"
-              role="combobox" aria-label="종목 검색" aria-autocomplete="list" aria-controls="sug" aria-expanded="false">
-            <button type="button" class="clr" id="qclr" aria-label="지우기" hidden><i class="ti ti-x"></i></button></label>
-          <ul class="sug" id="sug" role="listbox" aria-label="검색 결과" hidden></ul>
-        </div>
-        <div id="favs"></div>
-      </section>
-    </div>
-    <div class="side col">
-      <section class="card" id="mvcard" aria-labelledby="mvH">
-        <div class="h"><h2 id="mvH">급등·급락</h2>
-          <div class="seg2" id="seg2"><button type="button" aria-pressed="true" data-v="up">급등</button><button type="button" aria-pressed="false" data-v="dn">급락</button></div></div>
-        <div id="movers"></div>
-      </section>
-      <section class="card" aria-labelledby="glH">
-        <div class="h"><h2 id="glH">글로벌 지표</h2></div>
-        <div class="glb" id="glb"></div>
-      </section>
-      <section class="card" aria-labelledby="wkH">
-        <div class="h"><h2 id="wkH">다음 주 일정</h2></div>
-        <div id="week"></div>
-      </section>
-    </div>
-  </div>
+  <section class="pane" id="p-quote" aria-label="시세" hidden>
+    <section class="card mcard" id="mcard" aria-live="polite"></section>
+    <section class="card" aria-labelledby="t20H">
+      <div class="h"><h2 id="t20H">Top 20 시세</h2>
+        <div class="seg2" id="sort"><button type="button" aria-pressed="true" data-v="cap">시총순</button><button type="button" aria-pressed="false" data-v="chg">등락순</button></div></div>
+      <div class="t20h" aria-hidden="true"><span>#</span><span></span><span>종목 · 종가</span><span>등락 · 오늘 범위</span></div>
+      <div id="t20"></div>
+      <button type="button" class="more" id="t20more" hidden></button>
+    </section>
+    <section class="card" id="mvcard" aria-labelledby="mvH">
+      <div class="h"><h2 id="mvH">급등·급락</h2>
+        <div class="seg2" id="seg2"><button type="button" aria-pressed="true" data-v="up">급등</button><button type="button" aria-pressed="false" data-v="dn">급락</button></div></div>
+      <div id="movers"></div>
+    </section>
+  </section>
 
+  <section class="pane" id="p-fav" aria-label="관심" hidden>
+    <section class="card" aria-labelledby="favH">
+      <div class="h" style="justify-content:flex-end"><h2 id="favH" class="visually-hidden">관심 종목</h2>
+        <div class="seg2" id="fsort"><button type="button" aria-pressed="true" data-v="add">등록순</button><button type="button" aria-pressed="false" data-v="chg">등락순</button></div></div>
+      <div class="srch">
+        <label class="sbox"><i class="ti ti-search" aria-hidden="true"></i>
+          <input id="q" type="search" placeholder="종목명 · 초성 · 코드 · 티커" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"
+            role="combobox" aria-label="종목 검색" aria-autocomplete="list" aria-controls="sug" aria-expanded="false">
+          <button type="button" class="clr" id="qclr" aria-label="지우기" hidden><i class="ti ti-x"></i></button></label>
+        <ul class="sug" id="sug" role="listbox" aria-label="검색 결과" hidden></ul>
+      </div>
+      <div id="favs"></div>
+    </section>
+  </section>
 </div>
+
+<nav class="tbar" aria-label="메뉴"><div class="in" role="tablist" id="tbar">
+  <button type="button" class="tb" role="tab" data-t="brief"><span class="ic"><i class="ti ti-sunrise" aria-hidden="true"></i></span>브리프</button>
+  <button type="button" class="tb" role="tab" data-t="map"><span class="ic"><i class="ti ti-layout-dashboard" aria-hidden="true"></i></span>지도</button>
+  <button type="button" class="tb" role="tab" data-t="quote"><span class="ic"><i class="ti ti-chart-line" aria-hidden="true"></i></span>시세</button>
+  <button type="button" class="tb" role="tab" data-t="fav"><span class="ic" id="favIc"></span>관심</button>
+</div></nav>
 
 <div class="snack" id="toast" role="status" hidden></div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shName"><div class="pan" id="pan"></div></div>
@@ -461,7 +459,6 @@ function rbar(l,h,v,c,labels,fmt){if(!(h>l))return'';const P=Math.max(0,Math.min
     (labels?`<div class="rl"><span class="lo">저가 <b class="num">${fmt(l)}</b></span><span class="hi">고가 <b class="num">${fmt(h)}</b></span></div>`:'')}
 
 // header
-$('date').textContent=NOTES.title;
 {const wd=s=>'일월화수목금토'[new Date(s+'T12:00:00Z').getUTCDay()],[,m,d]=DATA.KOSPI.date.split('-').map(Number),
   kr=DATA.KOSPI.date,us=DATA.NASDAQ.date;
  $('basis').innerHTML=`<span class="cal" aria-hidden="true"><small>${m}월</small><b>${d}</b></span><span class="t">${m}월 ${d}일 (${wd(kr)}) 장 마감 기준
@@ -474,13 +471,12 @@ $('sb').innerHTML=KEYS.map(k=>{const i=ixOf(k),b=NOTES.brief.find(x=>x.m===k),f=
 <span class="vv"><b class="num">${f(i.v)}</b><span class="num ${cls(i.c)}">${i.c>0?'▲':i.c<0?'▼':''} ${absd(i.spark,2)} (${sgn(i.c)})</span></span>
 ${i.h?`<span class="rg"><span class="lo num"><small>저</small>${f(i.l)}</span>${rbar(i.l,i.h,i.v,i.c,false,f)}<span class="hi num"><small>고</small>${f(i.h)}</span></span>`:''}
 ${b?`<span class="tx"><span>${esc(b.t)}</span><i class="ti ti-chevron-right" aria-hidden="true"></i></span>`:''}</button>`}).join('');
-$('sb').addEventListener('click',e=>{const b=e.target.closest('.sr');if(b){show(b.dataset.k,true);toMkt()}});
+$('sb').addEventListener('click',e=>{const b=e.target.closest('.sr');if(b){setMkt(b.dataset.k);go('quote',true)}});
 
-// tabs
+// market switcher (지도 · 시세)
 $('tabs').innerHTML=KEYS.map(k=>{const i=ixOf(k);return `<button type="button" role="tab" class="tab" data-k="${k}" aria-selected="false" style="--m:var(${MK[k].acc})">
-<span class="t1"><em>${MK[k].cc}</em>${MK[k].n}</span><span class="t2 num ${cls(i.c)}">${sgn(i.c)}</span></button>`}).join('')+
-`<button type="button" role="tab" class="tab fv" data-k="FAV" aria-selected="false" style="--m:var(--fav)"><span class="t1">${STAR}관심</span><span class="t2 num sub" id="favn"></span></button>`;
-const TABS=[...KEYS,'FAV'];
+<span class="t1">${MK[k].n}</span><span class="t2 num ${cls(i.c)}">${sgn(i.c)}</span></button>`}).join('');
+$('favIc').innerHTML=STAR;
 
 // squarified treemap
 function squarify(items,X,Y,W,H){
@@ -516,10 +512,13 @@ function drawMap(){
   });
   map.innerHTML=html;animate=false;
 }
-let rw=0;new ResizeObserver(()=>{if(map.clientWidth!==rw){rw=map.clientWidth;drawMap()}}).observe(map);
+let rw=0,rh=0;new ResizeObserver(()=>{if(map.clientWidth!==rw||map.clientHeight!==rh){rw=map.clientWidth;rh=map.clientHeight;drawMap()}}).observe(map);
 map.addEventListener('click',e=>{const t=e.target.closest('.tile');if(t)openSheet(DATA[cur].top[+t.dataset.i])});
 
 // market card
+// trading dates of the sparkline (older snapshots have none: step back over weekdays)
+function sdates(i){if(i.sd&&i.sd.length===i.spark.length)return i.sd;const out=[],t=new Date(i.d+'T12:00:00Z');
+  while(out.length<i.spark.length){const w=t.getUTCDay();if(w&&w<6)out.unshift(t.toISOString().slice(0,10));t.setUTCDate(t.getUTCDate()-1)}return out}
 function tween(el,to,fmt){if(!motion){el.textContent=fmt(to);return}
   const from=to*0.985,t0=performance.now(),D=450;const f=t=>{const p=Math.min((t-t0)/D,1),e=1-Math.pow(1-p,3);el.textContent=fmt(from+(to-from)*e);if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 function drawCard(){
@@ -527,8 +526,8 @@ function drawCard(){
   $('mcard').innerHTML=`<div class="mtop"><div><div class="mname"><span class="dot"></span>${M.n}</div><div class="msub">${M.sub}</div></div>
 <a class="ext" href="${M.url}" target="_blank" rel="noopener">${M.org} ${EXT}</a></div>
 <div class="mval"><span class="v num" id="mv"></span><span class="chg num ${cls(i.c)}">${i.c>0?'▲':i.c<0?'▼':''} ${absd(i.spark,2)} (${sgn(i.c)})</span></div>
-<div class="sub" style="font-size:12px">${md(d.date)} 종가 · 최근 6거래일</div>
-${area(i.spark,i.c)}
+<div class="sub" style="font-size:12px">${md(d.date)} 종가 · 최근 6거래일 종가 추이</div>
+${area(i.spark,i.c)}<div class="xax num" aria-hidden="true">${sdates(i).map(d=>`<span>${md(d)}</span>`).join('')}</div>
 ${i.h?`<div class="ohl"><div><small>시가</small><b class="num">${ixv(k,i.o)}</b></div><div><small>고가</small><b class="num up">${ixv(k,i.h)}</b></div><div><small>저가</small><b class="num dn">${ixv(k,i.l)}</b></div></div>
 <div class="rbox"><div class="rcap"><span>오늘 범위</span><span class="num">변동폭 ${((i.h-i.l)/i.l*100).toFixed(2)}%</span></div>${rbar(i.l,i.h,i.v,i.c,true,v=>ixv(k,v))}</div>
 <div class="rbox"><div class="rcap"><span>52주 범위</span><span class="num">고점 대비 <b class="${cls(i.v/i.h52-1)}">${sgn((i.v/i.h52-1)*100)}</b></span></div>${rbar(i.l52,i.h52,i.v,i.c,true,v=>ixv(k,v))}</div>`:''}
@@ -564,36 +563,48 @@ $('movers').addEventListener('click',e=>{const b=e.target.closest('.mv');if(b)op
 $('seg2').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;side=b.dataset.v;
   $('seg2').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawMovers()});
 
-let view='KOSPI';
-function show(k,push){
-  const fv=k==='FAV';if(!fv&&!MK[k])return;view=k;
-  $('mkt').hidden=fv;$('fav').hidden=!fv;$('mvcard').hidden=fv;
+// navigation: 4 bottom tabs; 지도 and 시세 share the selected market
+const TABS=['brief','map','quote','fav'],TT={brief:'',map:'지도',quote:'시세',fav:'관심'},SY={};
+let tab='brief';
+const wd=s=>'일월화수목금토'[new Date(s+'T12:00:00Z').getUTCDay()];
+function head(){const mk=tab==='map'||tab==='quote',d=mk?DATA[cur].date:DATA.KOSPI.date;
+  $('ttl').innerHTML=tab==='brief'?`<span class="brand"><span class="mk" aria-hidden="true"><i style="background:var(--up)"></i><i style="background:#868e96"></i><i style="background:#868e96"></i><i style="background:var(--dn)"></i></span>모닝맵</span>`:TT[tab];
+  $('asof').innerHTML=`<i class="ti ti-calendar" aria-hidden="true"></i>${md(d)} (${wd(d)}) 마감`;
+  $('tabs').hidden=!mk;$('asof').hidden=tab==='brief';
+  document.documentElement.style.setProperty('--acc',tab==='fav'?'var(--fav)':tab==='brief'?'var(--ink)':`var(${MK[cur].acc})`)}
+function setMkt(k){if(!MK[k])return;cur=k;animate=true;
   $('tabs').querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.k===k));
-  if(fv){document.documentElement.style.setProperty('--acc','var(--fav)');drawFav();
-    if(push&&location.hash!=='#fav')history.replaceState(null,'','#fav');
-    try{localStorage.setItem('mb.market',k)}catch(e){}return}
-  cur=k;animate=true;
-  document.documentElement.style.setProperty('--acc',`var(${MK[k].acc})`);
-  $('tabs').querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.k===k));
-  $('mapH').textContent=isUS(k)?'나스닥100 Top 20 지도':MK[k].n+' 시가총액 Top 20 지도';
+  const i=ixOf(k);
+  $('idl').innerHTML=`<span><b class="num">${ixv(k,i.v)}</b> <span class="chg num ${cls(i.c)}">${i.c>0?'▲':i.c<0?'▼':''} ${absd(i.spark,2)} (${sgn(i.c)})</span></span><small>시총 Top 20</small>`;
   $('t20H').textContent=(isUS(k)?'나스닥100':MK[k].n)+' Top 20 시세';
-  drawCard();drawMap();drawT20();drawMovers();
-  if(push){const h='#'+MK[k].hash;if(location.hash!==h)history.replaceState(null,'',h)}
-  try{localStorage.setItem('mb.market',k)}catch(e){}
-}
+  drawCard();drawT20();drawMovers();if(tab==='map')drawMap();head();
+  if(tab==='map'||tab==='quote')hash();try{localStorage.setItem('mb.market',k)}catch(e){}}
+const hash=()=>{const h='#'+tab+(tab==='map'||tab==='quote'?'/'+MK[cur].hash:'');if(location.hash!==h)history.replaceState(null,'',h)};
+function go(t,push){if(!TABS.includes(t))return;
+  if(t===tab&&push){scrollTo({top:0,behavior:motion?'smooth':'auto'});return}
+  SY[tab]=scrollY;tab=t;
+  TABS.forEach(x=>$('p-'+x).hidden=x!==t);
+  $('tbar').querySelectorAll('.tb').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+  head();if(t==='fav')drawFav();if(t==='map'){animate=true;fitMap();if(map.clientWidth===rw&&map.clientHeight===rh)drawMap()}
+  scrollTo(0,SY[t]||0);if(push)hash();try{localStorage.setItem('mb.tab',t)}catch(e){}}
+// the map fills the screen between the market switcher and the tab bar, legend included
+function fitMap(){if(tab!=='map')return;const top=map.getBoundingClientRect().top+scrollY,tb=document.querySelector('.tbar').offsetHeight;
+  map.style.height=Math.max(340,innerHeight-top-tb-$('lgd').offsetHeight-14-12)+'px'}
+addEventListener('resize',fitMap);
+$('tbar').addEventListener('click',e=>{const b=e.target.closest('.tb');if(b)go(b.dataset.t,true)});
+$('tbar').addEventListener('keydown',e=>{if(!/Arrow(Left|Right)/.test(e.key))return;const n=(TABS.indexOf(tab)+(e.key==='ArrowRight'?1:3))%4;go(TABS[n],true);$('tbar').querySelectorAll('.tb')[n].focus()});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)setMkt(b.dataset.k)});
+$('tabs').addEventListener('keydown',e=>{if(!/Arrow(Left|Right)/.test(e.key))return;const n=(KEYS.indexOf(cur)+(e.key==='ArrowRight'?1:2))%3;setMkt(KEYS[n]);$('tabs').querySelectorAll('.tab')[n].focus()});
 const phone=matchMedia('(max-width: 991px)');
-const toMkt=()=>{const y=$(view==='FAV'?'fav':'mkt').getBoundingClientRect().top-(phone.matches?12:80);if(Math.abs(y)>4)scrollBy({top:y,behavior:motion?'smooth':'auto'})};
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b){show(b.dataset.k,true);if($(view==='FAV'?'fav':'mkt').getBoundingClientRect().top<70)toMkt()}});
-$('tabs').addEventListener('keydown',e=>{if(!/Arrow(Left|Right)/.test(e.key))return;const N=TABS.length,n=(TABS.indexOf(view)+(e.key==='ArrowRight'?1:N-1))%N;show(TABS[n],true);$('tabs').querySelectorAll('.tab')[n].focus()});
-// swipe left/right on the market card or heatmap to change market
-{let sx=0,sy=0;const el=$('mkt');
+// swipe left/right on 지도 or 시세 to change market
+['p-map','p-quote'].forEach(id=>{let sx=0,sy=0;const el=$(id);
  el.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
  el.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;
-   if(Math.abs(dx)>60&&Math.abs(dy)<40){const n=(KEYS.indexOf(cur)+(dx<0?1:2))%3;show(KEYS[n],true)}},{passive:true})}
-// bottom bar appears once the market summary has scrolled off
-new IntersectionObserver(([e])=>$('tabs').parentElement.classList.toggle('on',!e.isIntersecting&&e.boundingClientRect.top<0)).observe($('sb'));
-const fromHash=()=>location.hash==='#fav'?'FAV':KEYS.find(k=>'#'+MK[k].hash===location.hash);
-addEventListener('hashchange',()=>{const k=fromHash();if(k)show(k)});
+   if(Math.abs(dx)>60&&Math.abs(dy)<40)setMkt(KEYS[(KEYS.indexOf(cur)+(dx<0?1:2))%3])},{passive:true})});
+// #brief  #map/kospi  #quote/nasdaq  #fav  (old links: #kospi → 지도)
+function fromHash(){const [t,m]=location.hash.slice(1).split('/'),k=KEYS.find(k=>MK[k].hash===(m||t));
+  return {t:TABS.includes(t)?t:k?'map':null,k}}
+addEventListener('hashchange',()=>{const h=fromHash();if(h.k)setMkt(h.k);if(h.t)go(h.t)});
 
 // global indicators
 $('glb').innerHTML=DATA.idx.filter(i=>GL[i.k]).map(i=>{const g=GL[i.k];
@@ -633,19 +644,13 @@ const mb=m=>`<span class="mb" style="--m:var(${MK[m].acc})">${MK[m].n}</span>`;
 let FAV=[];try{FAV=(JSON.parse(localStorage.getItem('mb.fav'))||[]).filter(f=>f&&f.id&&MK[f.m])}catch(e){}
 const isFav=id=>FAV.some(f=>f.id===id);
 function favSave(){try{localStorage.setItem('mb.fav',JSON.stringify(FAV))}catch(e){}
-  drawFavBar();if(view==='FAV')drawFav();if(!$('sug').hidden)drawSug();syncStar()}
+  if(tab==='fav')drawFav();if(!$('sug').hidden)drawSug();syncStar()}
 function favToggle(s){const i=FAV.findIndex(f=>f.id===s.id);
   if(i>=0){const [r]=FAV.splice(i,1);favSave();toast(r.n+' 관심 해제',()=>{FAV.splice(Math.min(i,FAV.length),0,r);favSave()})}
   else{FAV.push({id:s.id,m:s.m,n:s.t||ttl(s)});favSave();toast('★ '+(s.t||ttl(s))+' 관심 등록')}}
 let tT;function toast(msg,undo){const t=$('toast');t.innerHTML=`<span>${esc(msg)}</span>${undo?'<button type="button">되돌리기</button>':''}`;t.hidden=false;
   if(undo)t.querySelector('button').onclick=()=>{t.hidden=true;undo()};clearTimeout(tT);tT=setTimeout(()=>{t.hidden=true},undo?4000:1800)}
 
-function drawFavBar(){const n=FAV.length;
-  $('favbar').innerHTML=`<span class="st" aria-hidden="true">${STAR}</span><b>관심${n?' '+n:''}</b>`+(n
-    ?`<span class="ch">${FAV.map(f=>{const s=BYID[f.id];return `<span>${esc(f.n)}${s?`<b class="num ${cls(s.c)}">${sgn(s.c)}</b>`:''}</span>`}).join('')}</span>`
-    :`<span class="sub" style="font-size:14px;font-weight:600">종목 검색해서 담기</span>`)+'<i class="ti ti-chevron-right" aria-hidden="true"></i>';
-  $('favn').textContent=n?n+'종목':'+ 추가'}
-$('favbar').addEventListener('click',()=>{show('FAV',true);toMkt()});
 
 let fsort='add';
 function drawFav(){
@@ -733,13 +738,14 @@ async function getSub(){if(!canPush)return null;const r=swReg||await navigator.s
 // this phone's push address + chosen time (copied by a long press on the 설정 title, for one-time registration)
 async function record(){const s=await getSub().catch(()=>null);return s?JSON.stringify({t:ls.g('mb.ntime','07:00'),s}):''}
 async function bellState(){const s=await getSub().catch(()=>null);$('bell').classList.toggle('on',!!s);
-  $('bellI').className='ti '+(s?'ti-bell-ringing':'ti-settings');$('bellT').textContent=s?ls.g('mb.ntime','07:00'):'설정'}
+  $('bellI').className='ti '+(s?'ti-bell-ringing':'ti-settings');$('bellT').hidden=!s;$('bellT').textContent=s?ls.g('mb.ntime','07:00'):''}
 async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){prompt('복사해서 쓰세요',t)}}
+const startPref=()=>{const v=ls.g('mb.start','brief');return TABS.includes(v)?v:v==='FAV'?'fav':v==='KOSPI'?'map':'brief'};
 const chip=(v,cur,lab,dis)=>`<button type="button" data-v="${v}" aria-pressed="${v===cur}"${dis?' disabled':''}>${lab||v}</button>`;
 async function openSettings(){
   lastFocus=document.activeElement;shS=null;
   const s=await getSub().catch(()=>null),on=!!s,t=ls.g('mb.ntime','07:00'),
-    denied=canPush&&Notification.permission==='denied',th=ls.g('mb.theme','auto'),st=ls.g('mb.start','last');
+    denied=canPush&&Notification.permission==='denied',th=ls.g('mb.theme','auto'),st=startPref();
   $('pan').innerHTML=`<div class="grab"></div><div class="d-flex justify-content-between align-items-center gap-2 mb-2"><h3 class="m-0" id="shName" style="font-size:22px;font-weight:800">설정</h3>
 <button type="button" class="x" id="shClose" aria-label="닫기"><i class="ti ti-x"></i></button></div>
 <div class="set">
@@ -751,7 +757,7 @@ async function openSettings(){
 </div></section>
 <section><h4>화면</h4><div class="grp">
  <div class="srow col"><b>테마</b><div class="chips c3" id="ths">${chip('auto',th,'자동')}${chip('light',th,'라이트')}${chip('dark',th,'다크')}</div></div>
- <div class="srow col"><b>시작 화면</b><div class="chips c3" id="sts">${chip('last',st,'마지막 본 곳')}${chip('KOSPI',st,'코스피')}${chip('FAV',st,'관심')}</div></div>
+ <div class="srow col"><b>시작 화면</b><div class="chips c3" id="sts">${chip('brief',st,'브리프')}${chip('map',st,'지도')}${chip('fav',st,'관심')}</div></div>
 </div></section>
 </div>`;
   let lp;const h=$('shName');
@@ -773,9 +779,7 @@ $('pan').addEventListener('click',async e=>{const b=e.target.closest('button');i
   else if(grp==='sts'){ls.s('mb.start',b.dataset.v);openSettings()}
   else if(b.id==='ntTest'){const r=swReg||await navigator.serviceWorker.ready;r.showNotification('모닝맵 알림 테스트',{body:NOTES.headline,icon:'icon-192.png',badge:'badge-96.png',tag:'test'})}});
 
-let start=fromHash();if(!start){const st=ls.g('mb.start','last');start=st==='last'?ls.g('mb.market','KOSPI'):st}
-drawFavBar();
-show(MK[start]||start==='FAV'?start:'KOSPI',false);
+{const h=fromHash();setMkt(h.k||(MK[ls.g('mb.market')]?ls.g('mb.market'):'KOSPI'));go(h.t||startPref())}
 }
 </script>
 </body>

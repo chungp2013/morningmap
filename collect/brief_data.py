@@ -85,7 +85,8 @@ for m, suf, ix in [("KOSPI", ".KS", "KS11"), ("KOSDAQ", ".KQ", "KQ11")]:
     out.setdefault("all", {})[m] = rows  # search list for favourites
     out[m] = {"date": str(d_last.date()), "top": rows[:20], "up": by[:5], "dn": by[-5:][::-1],
               "adv": sum(x["c"] > 0 for x in rows), "dec": sum(x["c"] < 0 for x in rows), "n": len(rows),
-              "idx": [round(float(v), 2) for v in idx["Close"].tail(6)], "rng": {k: round(v, 2) for k, v in ixr.items()}}
+              "idx": [round(float(v), 2) for v in idx["Close"].tail(6)],
+              "sd": [str(d.date()) for d in idx["Close"].tail(6).index], "rng": {k: round(v, 2) for k, v in ixr.items()}}
 
 # --- NASDAQ-100
 html = requests.get("https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies",
@@ -117,7 +118,7 @@ out["idx"] = []
 for m, lab in [("KOSPI", "코스피"), ("KOSDAQ", "코스닥")]:
     s = out[m]["idx"]
     out["idx"].append({"k": m, "n": lab, "v": s[-1], "c": round((s[-1] / s[-2] - 1) * 100, 2),
-                       "d": out[m]["date"], "spark": s, **out[m].pop("rng")})
+                       "d": out[m]["date"], "spark": s, "sd": out[m].pop("sd"), **out[m].pop("rng")})
 IX = {"^IXIC": "나스닥", "^GSPC": "S&P 500", "^SOX": "필라델피아 반도체", "KRW=X": "원/달러",
       "^TNX": "미 10년물"}  # WTI dropped 2026-12-20: not core to these markets, and CL=F rolls contracts
 ix = yf.download(list(IX), period="10d", progress=False)["Close"]
@@ -125,7 +126,7 @@ for k, lab in IX.items():
     s = ix[k].dropna().tail(6)
     out["idx"].append({"k": k, "n": lab, "v": round(float(s.iloc[-1]), 2),
                        "c": round(float((s.iloc[-1] / s.iloc[-2] - 1) * 100), 2),
-                       "d": str(s.index[-1].date()), "spark": [round(float(x), 2) for x in s]})
+                       "d": str(s.index[-1].date()), "spark": [round(float(x), 2) for x in s], "sd": [str(d.date()) for d in s.index]})
 r = ranges(["^IXIC"], pd.Timestamp(out["NASDAQ"]["date"])).get("^IXIC")
 if r: next(i for i in out["idx"] if i["k"] == "^IXIC").update({k: round(v, 2) for k, v in r.items()})
 json.dump(out, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
