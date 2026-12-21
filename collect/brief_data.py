@@ -52,17 +52,35 @@ def put(row, r, nd):
     if r: row.update({k: round(v, nd) if nd else int(round(v)) for k, v in r.items()})
 
 
+def fresh(df, ysym):
+    """The KRX index cache behind fdr updates only ~2x a day (about 12:55 and evening), so its last row can be
+    yesterday or a midday snapshot. Yahoo's daily bar matches KRX and moves during the session: use it for the
+    latest day (replace the same date, or add a newer one)."""
+    try:
+        y = yf.download(ysym, period="5d", progress=False, auto_adjust=False)
+        if isinstance(y.columns, pd.MultiIndex): y.columns = y.columns.get_level_values(0)
+        y = y.dropna(subset=["Close"])
+        if not len(y): return df
+        d, r = y.index[-1], y.iloc[-1]
+        if len(df) and d < df.index[-1]: return df
+        df = df.copy()
+        for c in ("Open", "High", "Low", "Close"): df.loc[d, c] = float(r[c])
+        return df.sort_index()
+    except Exception:
+        return df
+
+
 Y1 = pd.Timestamp(dt.date.today()) - pd.DateOffset(years=1)
 out = {"made": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
 
 # --- Korea
 desc = fdr.StockListing("KRX-DESC").set_index("Code")
-for m, suf, ix in [("KOSPI", ".KS", "KS11"), ("KOSDAQ", ".KQ", "KQ11")]:
+for m, suf, ix, ysym in [("KOSPI", ".KS", "KS11", "^KS11"), ("KOSDAQ", ".KQ", "KQ11", "^KQ11")]:
     lst = fdr.StockListing(m)
     lst = lst[lst["Marcap"] > 0].sort_values("Marcap", ascending=False).head(200)
     tick = [c + suf for c in lst["Code"]]
     # session date comes from the official index
-    idx = fdr.DataReader(ix, (dt.date.today() - dt.timedelta(days=14)).isoformat())
+    idx = fresh(fdr.DataReader(ix, (dt.date.today() - dt.timedelta(days=14)).isoformat()), ysym)
     d_last, d_prev = idx.index[-1], idx.index[-2]
     day = yf.download(tick, period="10d", progress=False)["Close"]
     rows = []
@@ -77,7 +95,7 @@ for m, suf, ix in [("KOSPI", ".KS", "KS11"), ("KOSDAQ", ".KQ", "KQ11")]:
     rows.sort(key=lambda x: -x["cap"])
     rg = ranges([x["code"] + suf for x in rows], d_last)  # all 200: favourites get ranges too
     for x in rows: put(x, rg.get(x["code"] + suf), 0)
-    y = fdr.DataReader(ix, (d_last - pd.Timedelta(days=370)).date().isoformat())
+    y = fresh(fdr.DataReader(ix, (d_last - pd.Timedelta(days=370)).date().isoformat()), ysym)
     y = y[(y.index <= d_last) & (y.index > Y1)]
     ixr = {"o": float(y["Open"].iloc[-1]), "h": float(y["High"].iloc[-1]), "l": float(y["Low"].iloc[-1]),
            "h52": float(y["High"].max()), "l52": float(y["Low"].min())}
