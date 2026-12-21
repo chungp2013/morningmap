@@ -1,5 +1,5 @@
 // 모닝맵 service worker: keeps the last brief for offline reading, and shows the 07:00 notification.
-const CACHE = 'mm-v1';
+const CACHE = 'mm-v2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
