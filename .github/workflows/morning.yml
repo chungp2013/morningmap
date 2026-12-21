@@ -1,10 +1,14 @@
 # 모닝맵: every Tue-Sat 06:40 KST (after the Mon-Fri NASDAQ sessions), build the brief, save it in the repo,
 # publish site/ to GitHub Pages, then send the 07:00 phone notification.
+# In KRX hours (09:30-15:50 KST, every 30 min) a light "live" run refreshes the home page's prices: no Claude, no notification.
 # Pages (https://<user>.github.io/morningmap/). Pages source must be "GitHub Actions".
 name: morning-brief
 on:
   schedule:
     - cron: "40 21 * * 1-5"      # 21:40 UTC Mon-Fri = 06:40 KST Tue-Sat. GitHub may start it a few minutes late.
+    - cron: "30 0 * * 1-5"       # live: 09:30 KST Mon-Fri
+    - cron: "0,30 1-6 * * 1-5"   # live: 10:00-15:30 KST
+    - cron: "50 6 * * 1-5"       # live: 15:50 KST, after the close
   workflow_dispatch:             # "Run workflow" button for a manual run
     inputs:
       force:
@@ -15,11 +19,17 @@ on:
         description: "Only remake the latest page from saved data (no new data, no API cost, no notification)"
         type: boolean
         default: false
+      live:
+        description: "Live price refresh only (KRX hours)"
+        type: boolean
+        default: false
 permissions:
   contents: write
   pages: write
   id-token: write
 concurrency: morning-brief
+env:
+  LIVE: ${{ inputs.live || (github.event_name == 'schedule' && github.event.schedule != '40 21 * * 1-5') }}
 jobs:
   brief:
     runs-on: ubuntu-latest
@@ -35,7 +45,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Collect, write, build
-        run: python collect/run_daily.py ${{ inputs.force && '--force' || '' }} ${{ inputs.rebuild && '--rebuild' || '' }}
+        run: python collect/run_daily.py ${{ inputs.force && '--force' || '' }} ${{ inputs.rebuild && '--rebuild' || '' }} ${{ env.LIVE == 'true' && '--live' || '' }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TZ: Asia/Seoul
@@ -44,7 +54,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data site
-          git diff --cached --quiet || git commit -m "brief $(date +%F)"
+          git diff --cached --quiet || git commit -m "${{ env.LIVE == 'true' && 'live' || 'brief' }} $(date '+%F %H:%M')"
           git push
         env:
           TZ: Asia/Seoul
@@ -55,7 +65,7 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v4
       - name: Notification (each phone at its chosen time, 07:00-09:00)
-        if: ${{ !inputs.rebuild }}
+        if: ${{ !inputs.rebuild && env.LIVE != 'true' }}
         run: python collect/push.py ${{ inputs.force && '--now' || '' }}
         env:
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}

@@ -3,6 +3,7 @@
     py collect/run_daily.py            (from the Project 15 folder or anywhere)
     py collect/run_daily.py --force    (build even if no new session, e.g. to test)
     py collect/run_daily.py --rebuild  (remake the latest page from saved data: no collecting, no API cost)
+    py collect/run_daily.py --live     (intraday: fresh KRX prices on the home page; no Claude call, no notification)
 
 Writes data/brief-DATE.json, data/notes-DATE.json, site/DATE.html and site/index.html (DATE = today, KST).
 Exit codes: 0 built, or skipped because no market traded since the last brief (holiday);
@@ -110,6 +111,53 @@ def rebuild():
     return 0
 
 
+LIVE_END = dt.time(15, 50)      # KRX closes 15:30; Yahoo's Korean prices lag ~20 min
+
+
+def live():
+    """--live: every 30 min in KRX hours. New prices -> data/live.json -> site/index.html only.
+    Words: the morning brief's notes, with the Korean lines and the headline rewritten from today's numbers
+    (no Claude call). The dated morning page is left as it is."""
+    now = dt.datetime.now(ZoneInfo("Asia/Seoul"))
+    bp, npth = DATA / "live.json", DATA / "live-notes.json"
+    r = subprocess.run([PY, str(COL / "brief_data.py"), str(bp)], cwd=COL, capture_output=True, text=True, encoding="utf-8", env=ENV)
+    if r.returncode != 0:
+        log("STOP, collector failed:", (r.stderr or r.stdout).strip().splitlines()[-1][:300]); return 2
+    d = json.load(open(bp, encoding="utf-8"))
+    bad = check(d, now.date())
+    if bad:
+        log("STOP, not built:", "; ".join(bad)); return 2
+    if d["KOSPI"]["date"] != str(now.date()):
+        log("skip: no KRX session today"); return 0
+    d["live"] = {"t": now.strftime("%H:%M"), "open": now.time() < LIVE_END}
+    json.dump(d, open(bp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+    sys.path.insert(0, str(COL))
+    import notes_ai
+    fb = notes_ai.fallback(d)
+    notes = dict(fb)
+    morning = sorted(p for p in DATA.glob("notes-*.json") if p.stem[6:8] == "20")
+    if morning:                                   # keep the morning's NASDAQ line if it is about the same US session
+        n = json.load(open(morning[-1], encoding="utf-8"))
+        b = DATA / f"brief-{morning[-1].stem[6:]}.json"
+        if b.exists() and json.load(open(b, encoding="utf-8"))["NASDAQ"]["date"] == d["NASDAQ"]["date"]:
+            us = next((x for x in n.get("brief", []) if x["m"] == "NASDAQ"), None)
+            if us: notes["brief"] = [x for x in fb["brief"] if x["m"] != "NASDAQ"] + [us]
+    c = {i["k"]: i["c"] for i in d["idx"]}
+    notes["headline"] = f"코스피 {notes_ai.sgn(c['KOSPI'])} · 코스닥 {notes_ai.sgn(c['KOSDAQ'])}, 간밤 나스닥 {notes_ai.sgn(c['^IXIC'])}"
+    notes["mode"] = "live"
+    json.dump(notes, open(npth, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+    SITE.mkdir(exist_ok=True)
+    r = subprocess.run([PY, str(COL / "build_page.py"), str(bp), str(npth), str(SITE / "index.html")], cwd=COL, capture_output=True, text=True, encoding="utf-8", env=ENV)
+    if r.returncode != 0:
+        log("STOP, build failed:", (r.stderr or r.stdout).strip()[-300:]); return 2
+    for f in (ROOT / "app").iterdir():
+        if f.suffix != ".txt": shutil.copyfile(f, SITE / f.name)
+    log(f"live {d['live']['t']} ({'open' if d['live']['open'] else 'closed'})")
+    return 0
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(rebuild() if "--rebuild" in sys.argv else main())
+    sys.exit(rebuild() if "--rebuild" in sys.argv else live() if "--live" in sys.argv else main())
