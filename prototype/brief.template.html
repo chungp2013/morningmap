@@ -448,7 +448,11 @@ const GL={
 const ixOf=k=>DATA.idx.find(x=>x.k===MK[k].ix);
 const isUS=k=>k==='NASDAQ';
 // intraday page (30-min refresh): Korean prices carry the time they were taken
-const LV=DATA.live&&DATA.live.open?DATA.live.t:'',lvOf=k=>LV&&!isUS(k)?LV:'',LVD='<i class="lv" aria-hidden="true"></i>';
+// LV: time of an intraday update; ON: still within that session (the phone checks the clock, so a missed
+// 15:50 run never leaves '장중' on screen after the close)
+const LV=DATA.live&&DATA.live.open?DATA.live.t:'',KNOW=new Date(Date.now()+324e5).toISOString(),
+  ON=!!LV&&KNOW.slice(0,10)===DATA.KOSPI.date&&KNOW.slice(11,16)<'15:50',
+  lvOf=k=>LV&&!isUS(k)?LV:'',lvLab=k=>!lvOf(k)?'종가':ON?'장중 ('+LV+')':LV+' 기준',LVD=ON?'<i class="lv" aria-hidden="true"></i>':'';
 const price=(k,p)=>isUS(k)?'$'+p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):p.toLocaleString('ko-KR')+'원';
 const capf=(k,c)=>isUS(k)?(c>=1000?'$'+(c/1000).toFixed(2)+'T':'$'+c.toLocaleString('en-US')+'B'):c.toLocaleString('ko-KR',{maximumFractionDigits:1})+'조 원';
 const ixv=(k,v)=>k==='^TNX'?v.toFixed(2)+'%':v.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -484,7 +488,7 @@ function rbar(l,h,v,c,labels,fmt){if(!(h>l))return'';const P=Math.max(0,Math.min
 // header
 {const wd=s=>'일월화수목금토'[new Date(s+'T12:00:00Z').getUTCDay()],[,m,d]=DATA.KOSPI.date.split('-').map(Number),
   kr=DATA.KOSPI.date,us=DATA.NASDAQ.date;
- $('basis').innerHTML=`<span class="cal" aria-hidden="true"><small>${m}월</small><b>${d}</b></span><span class="t">${m}월 ${d}일 (${wd(kr)}) ${LV?LVD+'장중 · '+LV+' 업데이트':'장 마감 기준'}
+ $('basis').innerHTML=`<span class="cal" aria-hidden="true"><small>${m}월</small><b>${d}</b></span><span class="t">${m}월 ${d}일 (${wd(kr)}) ${!LV?'장 마감 기준':ON?LVD+'장중 · '+LV+' 업데이트':LV+' 기준'}
 <span>${LV?`한국 약 20분 지연 시세 · 미국 ${md(us)} (${wd(us)}) 종가`:kr===us?'코스피 · 코스닥 · 나스닥 모두 이날 종가':`한국 ${md(kr)} (${wd(kr)}) · 미국 ${md(us)} (${wd(us)}) 종가`}</span></span>`}
 $('headline').textContent=NOTES.headline;
 // scoreboard: Korean markets first, each with value, change, today's low-high and the one-liner
@@ -549,7 +553,7 @@ function drawCard(){
   $('mcard').innerHTML=`<div class="mtop"><div><div class="mname"><span class="dot"></span>${M.n}</div><div class="msub">${M.sub}</div></div>
 <a class="ext" href="${M.url}" target="_blank" rel="noopener">${M.org} ${EXT}</a></div>
 <div class="mval"><span class="v num" id="mv"></span><span class="chg num ${cls(i.c)}">${i.c>0?'▲':i.c<0?'▼':''} ${absd(i.spark,2)} (${sgn(i.c)})</span></div>
-<div class="sub" style="font-size:12px">${md(d.date)} ${lvOf(k)?'장중 ('+lvOf(k)+')':'종가'} · 최근 6거래일 추이</div>
+<div class="sub" style="font-size:12px">${md(d.date)} ${lvLab(k)} · 최근 6거래일 추이</div>
 ${area(i.spark,i.c)}<div class="xax num" aria-hidden="true">${sdates(i).map(d=>`<span>${md(d)}</span>`).join('')}</div>
 ${i.h?`<div class="ohl"><div><small>시가</small><b class="num">${ixv(k,i.o)}</b></div><div><small>고가</small><b class="num up">${ixv(k,i.h)}</b></div><div><small>저가</small><b class="num dn">${ixv(k,i.l)}</b></div></div>
 <div class="rbox"><div class="rcap"><span>오늘 범위</span><span class="num">변동폭 ${((i.h-i.l)/i.l*100).toFixed(2)}%</span></div>${rbar(i.l,i.h,i.v,i.c,true,v=>ixv(k,v))}</div>
@@ -592,14 +596,14 @@ let tab='brief';
 const wd=s=>'일월화수목금토'[new Date(s+'T12:00:00Z').getUTCDay()];
 function head(){const mk=tab==='map'||tab==='quote',d=mk?DATA[cur].date:DATA.KOSPI.date;
   $('ttl').innerHTML=tab==='brief'?`<span class="brand"><span class="mk"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#101318"/><g transform="translate(256 256) scale(1.12) translate(-256 -256)"><path d="M186 190a70 70 0 0 1 140 0z" fill="#fcc419"/><rect x="96" y="202" width="150" height="190" rx="18" fill="#e03131"/><rect x="258" y="202" width="158" height="100" rx="18" fill="#1971c2"/><rect x="258" y="314" width="70" height="78" rx="18" fill="#ff8787"/><rect x="340" y="314" width="76" height="78" rx="18" fill="#74c0fc"/></g></svg></span>모닝맵</span>`:TT[tab];
-  const lt=lvOf(mk?cur:'KOSPI');$('asof').innerHTML=lt?`${LVD}${md(d)} (${wd(d)}) ${lt}`:`<i class="ti ti-calendar" aria-hidden="true"></i>${md(d)} (${wd(d)}) 마감`;
+  const lt=lvOf(mk?cur:'KOSPI');$('asof').innerHTML=lt&&ON?`${LVD}${md(d)} (${wd(d)}) ${lt}`:lt?`<i class="ti ti-calendar" aria-hidden="true"></i>${md(d)} (${wd(d)}) ${lt}`:`<i class="ti ti-calendar" aria-hidden="true"></i>${md(d)} (${wd(d)}) 마감`;
   $('tabs').hidden=!mk;$('asof').hidden=tab==='brief';
   document.documentElement.style.setProperty('--acc',tab==='fav'?'var(--fav)':tab==='brief'?'var(--ink)':`var(${MK[cur].acc})`)}
 function setMkt(k){if(!MK[k])return;cur=k;animate=true;
   $('tabs').querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.k===k));
   const i=ixOf(k);
   $('idl').innerHTML=`<span><b class="num">${ixv(k,i.v)}</b> <span class="chg num ${cls(i.c)}">${i.c>0?'▲':i.c<0?'▼':''} ${absd(i.spark,2)} (${sgn(i.c)})</span></span><small>시총 Top 20</small>`;
-  $('t20p').textContent='종목 · '+(lvOf(k)?'현재가':'종가');$('t20H').textContent=(isUS(k)?'나스닥100':MK[k].n)+' Top 20 시세';
+  $('t20p').textContent='종목 · '+(lvOf(k)&&ON?'현재가':'종가');$('t20H').textContent=(isUS(k)?'나스닥100':MK[k].n)+' Top 20 시세';
   drawCard();drawT20();drawMovers();if(tab==='map')drawMap();head();
   if(tab==='map'||tab==='quote')hash();try{localStorage.setItem('mb.market',k)}catch(e){}}
 const hash=()=>{const h='#'+tab+(tab==='map'||tab==='quote'?'/'+MK[cur].hash:'');if(location.hash!==h)history.replaceState(null,'',h)};
@@ -732,7 +736,7 @@ function openSheet(s0,m=cur){
 <div class="sub mt-3" style="font-size:13px">${MK[m].n}${s.g?' · '+esc(s.g):''}</div>
 <h3 class="m-0" id="shName" style="font-size:24px;font-weight:800">${esc(us?(s.t||s.full||s.n):s.n)}${us?` <span class="sub" style="font-size:15px">${esc(s.n)}</span>`:''}</h3>
 <div class="d-flex align-items-center gap-2 mt-2 flex-wrap"><span class="num" style="font-size:30px;font-weight:800">${price(m,s.p)}</span><span class="pill num ${cls(s.c)}">${sgn(s.c)}</span></div>
-<div class="kv"><div><small>시가총액</small><b class="num">${capf(m,s.cap)}</b></div><div><small>기준</small><b>${md(DATA[m].date)} ${lvOf(m)?'장중 ('+lvOf(m)+')':'종가'}</b></div></div>
+<div class="kv"><div><small>시가총액</small><b class="num">${capf(m,s.cap)}</b></div><div><small>기준</small><b>${md(DATA[m].date)} ${lvLab(m)}</b></div></div>
 ${s.h?`<div class="ohl" style="margin-top:0"><div><small>시가</small><b class="num">${pf(m,s.o)}</b></div><div><small>고가</small><b class="num up">${pf(m,s.h)}</b></div><div><small>저가</small><b class="num dn">${pf(m,s.l)}</b></div></div>
 <div class="rbox"><div class="rcap"><span>오늘 범위</span></div>${rbar(s.l,s.h,s.p,s.c,true,v=>pf(m,v))}</div>
 <div class="rbox" style="margin-bottom:14px"><div class="rcap"><span>52주 범위</span><span class="num">고점 대비 <b class="${cls(s.p/s.h52-1)}">${sgn((s.p/s.h52-1)*100)}</b></span></div>${rbar(s.l52,s.h52,s.p,s.c,true,v=>pf(m,v))}</div>`:''}
@@ -796,7 +800,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('sheet
 {const home=/\/(index\.html)?$/.test(location.pathname);
  const newer=async()=>{try{const t=await(await fetch('./index.html',{cache:'no-store'})).text(),m=t.match(/"made": ?"([^"]+)"/);return!!m&&m[1]!==DATA.made}catch(e){return false}};
  if(home){document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&await newer())location.reload()});
-  setInterval(async()=>{if(!document.hidden&&$('fresh').hidden&&await newer())$('fresh').hidden=false},LV?180000:900000)}
+  setInterval(async()=>{if(!document.hidden&&$('fresh').hidden&&await newer())$('fresh').hidden=false},ON?180000:900000)}
  $('fresh').addEventListener('click',()=>location.reload())}
 $('pan').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
   const grp=b.parentElement.id;
