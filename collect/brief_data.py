@@ -49,7 +49,7 @@ def ranges(tickers, d_last):
 
 
 def put(row, r, nd):
-    if r: row.update({k: round(v, nd) if nd else int(round(v)) for k, v in r.items()})
+    if r: row.update({k: round(v, nd) if nd else int(round(v)) for k, v in r.items() if v == v})   # v != v: NaN, not in yet
 
 
 def fresh(df, ysym):
@@ -141,7 +141,7 @@ for m, suf, ix, ysym in [("KOSPI", ".KS", "KS11", "^KS11"), ("KOSDAQ", ".KQ", "K
     out[m] = {"date": str(d_last.date()), "top": rows[:20], "up": by[:5], "dn": by[-5:][::-1],
               "adv": sum(x["c"] > 0 for x in rows), "dec": sum(x["c"] < 0 for x in rows), "n": len(rows),
               "idx": [round(float(v), 2) for v in idx["Close"].tail(6)],
-              "sd": [str(d.date()) for d in idx["Close"].tail(6).index], "rng": {k: round(v, 2) for k, v in ixr.items()}}
+              "sd": [str(d.date()) for d in idx["Close"].tail(6).index], "rng": {k: round(v, 2) for k, v in ixr.items() if v == v}}
 
 # --- NASDAQ-100
 html = requests.get("https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies",

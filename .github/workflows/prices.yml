@@ -1,19 +1,17 @@
-# 모닝맵 price refresh, about every 28 min in KRX hours. Nothing to set up on GitHub.
-# Each run refreshes prices, waits 25 minutes, then starts the next run. It ends by itself after the close, on
-# weekends, and on holidays, so nothing runs overnight.
-# Started once each weekday morning from outside (GitHub's own timer runs hours late or skips; kept as a spare).
-#   Stop: Actions > price-refresh > ... > Disable workflow
+# 모닝맵, all automatic starts. Nothing to set up on GitHub.
+# One chain of runs: each run does what is due, waits, then starts the next run (GitHub's own timer runs hours late).
+#   06:40 KST Tue-Sat: starts the morning brief (morning.yml). 09:20-16:25 KST Mon-Fri: new prices every ~27 min.
+#   Overnight it waits for the next morning. It ends by itself over a weekend; starter.yml begins it again.
+# The clock is in collect/next_run.py.   Stop: Actions > disable price-refresh and starter
 name: price-refresh
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "7,37 0-6 * * 1-5"    # spare starter, KST 09:07-15:37 Mon-Fri; a late arrival is fine
 permissions:
   contents: write
   pages: write
   id-token: write
   actions: write                  # lets a run start the next one
-concurrency:                      # one chain only: a spare start waits, then carries the chain on
+concurrency:                      # one chain only: another start waits, and the older run then makes way for it
   group: price-refresh
   cancel-in-progress: false
 jobs:
@@ -21,35 +19,43 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
-      more: ${{ steps.after.outputs.more }}
+      until: ${{ steps.after.outputs.until }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v5
       - id: now
-        name: Is it Korean market time?
+        name: What is due now?
+        run: python3 collect/next_run.py now | tee -a "$GITHUB_OUTPUT"
+      - id: brief
+        if: steps.now.outputs.brief == 'true'
+        continue-on-error: true
+        name: Start the morning brief
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          hm=$((10#$(TZ=Asia/Seoul date +%H%M))); day=$(TZ=Asia/Seoul date +%u); live=false
-          # 09:20-16:25 KST Mon-Fri. Yahoo's Korean prices lag ~20 min, so the last run (after 15:50) has the close
-          if [ "$day" -le 5 ] && [ "$hm" -ge 920 ] && [ "$hm" -le 1625 ]; then live=true; fi
-          echo "live=$live" >> "$GITHUB_OUTPUT"
-      - if: steps.now.outputs.live == 'true'
-        uses: actions/checkout@v5
+          busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/morning.yml/runs?per_page=10&branch=$GITHUB_REF_NAME" \
+            --jq '[.workflow_runs[] | select(.status != "completed")] | length' || echo 0)
+          if [ "${busy:-0}" -gt 0 ]; then echo "already running"; exit 0; fi
+          gh workflow run morning.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
       - if: steps.now.outputs.live == 'true'
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
-      - if: steps.now.outputs.live == 'true'
-        run: pip install -r requirements.txt
       - id: prices
         if: steps.now.outputs.live == 'true'
         continue-on-error: true   # one bad refresh must not end the day
         name: New prices (second try after a minute)
-        run: python collect/run_daily.py --live || { sleep 60; python collect/run_daily.py --live; }
+        run: |
+          pip install -r requirements.txt
+          python collect/run_daily.py --live || { sleep 60; python collect/run_daily.py --live; }
         env:
           TZ: Asia/Seoul
-      - if: steps.prices.outcome == 'success'
+      - id: save
+        if: steps.prices.outcome == 'success'
+        continue-on-error: true
         name: Save to the repo
         run: |
           git config user.name "github-actions[bot]"
@@ -59,44 +65,42 @@ jobs:
           git pull --rebase && git push
         env:
           TZ: Asia/Seoul
-      - if: steps.prices.outcome == 'success'
+      - if: steps.save.outcome == 'success'
         uses: actions/configure-pages@v5
-      - if: steps.prices.outcome == 'success'
+      - if: steps.save.outcome == 'success'
         uses: actions/upload-pages-artifact@v4
         with:
           path: site
       - id: deploy
-        if: steps.prices.outcome == 'success'
+        if: steps.save.outcome == 'success'
         uses: actions/deploy-pages@v4
       - id: after
         if: always()
-        name: Is another refresh due today?
-        env:
-          LIVE: ${{ steps.now.outputs.live }}
-          PRICES: ${{ steps.prices.outcome }}
-        run: |
-          hm=$((10#$(TZ=Asia/Seoul date +%H%M))); day=$(TZ=Asia/Seoul date +%F); more=false
-          if [ "$LIVE" = true ] && [ "$hm" -le 1557 ]; then more=true; fi       # +25 min still falls before 16:25
-          # holiday: prices came in fine, but none are from today by 10:30
-          if [ "$PRICES" = success ] && [ "$hm" -ge 1030 ] && [ "$(jq -r .KOSPI.date data/live.json)" != "$day" ]; then more=false; fi
-          echo "more=$more" >> "$GITHUB_OUTPUT"
+        name: When is the next run due?
+        run: python3 collect/next_run.py next "${{ steps.prices.outcome }}" "${{ steps.now.outputs.brief }}" | tee -a "$GITHUB_OUTPUT"
   next:
     needs: refresh
-    if: ${{ !cancelled() && needs.refresh.outputs.more == 'true' }}
+    if: ${{ !cancelled() && needs.refresh.outputs.until > 0 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 350          # GitHub's limit is 6 hours; a longer wait is passed on to the next run
     steps:
-      - name: Wait 25 minutes, then start the next run
+      - name: Wait, then start the next run
         env:
           GH_TOKEN: ${{ github.token }}
+          UNTIL: ${{ needs.refresh.outputs.until }}
         run: |
-          sleep 1500
-          # A newer run already waiting takes over, so there is never more than one chain
-          newer=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/prices.yml/runs?per_page=20" \
-            --jq "[.workflow_runs[] | select(.id > $GITHUB_RUN_ID and .status != \"completed\")] | length" || echo 0)
-          if [ "${newer:-0}" -gt 0 ]; then echo "a newer run takes over"; exit 0; fi
-          for n in 1 2 3; do
-            gh workflow run prices.yml --repo "$GITHUB_REPOSITORY" --ref main && exit 0
-            command sleep 20
+          end=$(( $(date +%s) + 19800 )); [ "$UNTIL" -lt "$end" ] && end=$UNTIL
+          echo "waiting until $(TZ=Asia/Seoul date -d "@$end" '+%F %H:%M') KST"
+          while :; do
+            # A newer run is waiting: make way for it at once, so there is never more than one chain
+            newer=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/prices.yml/runs?per_page=20&branch=$GITHUB_REF_NAME" \
+              --jq "[.workflow_runs[] | select(.id > $GITHUB_RUN_ID and .status != \"completed\")] | length" || echo 0)
+            if [ "${newer:-0}" -gt 0 ]; then echo "a newer run takes over"; exit 0; fi
+            left=$(( end - $(date +%s) )); [ "$left" -le 0 ] && break
+            sleep $(( left < 120 ? left : 120 ))
+          done
+          for n in 1 2 3 4 5; do
+            gh workflow run prices.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" && exit 0
+            sleep $(( n * 30 ))
           done
           exit 1
