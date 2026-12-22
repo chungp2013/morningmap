@@ -51,7 +51,11 @@ def same_sessions(d, today):
 
 
 def main():
-    today = dt.datetime.now(ZoneInfo("Asia/Seoul")).date()
+    now = dt.datetime.now(ZoneInfo("Asia/Seoul"))
+    today = now.date()
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and not 6 <= now.hour < 9:
+        log(f"skip: GitHub started the morning run late ({now:%H:%M} KST), prices may be intraday")
+        return 0
     bp, npth = DATA / f"brief-{today}.json", DATA / f"notes-{today}.json"
     log("run", today)
     for n in range(1, TRIES + 1):

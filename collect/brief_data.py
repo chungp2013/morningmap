@@ -70,14 +70,50 @@ def fresh(df, ysym):
         return df
 
 
+CACHE = "https://raw.githubusercontent.com/FinanceData/fdr_krx_data_cache/refs/heads/master/data/listing"
+
+
+def listing(market):
+    """Top 200 stocks of KOSPI/KOSDAQ by market cap. The day's KRX list behind fdr can already exist early in the morning,
+    but its market caps stay empty until about 12:55 KST. Until then use the newest earlier list that has them
+    (needed only for names, share counts and the ranking; prices come from Yahoo)."""
+    def ranked(df):
+        cap = pd.to_numeric(df["Marcap"], errors="coerce")
+        return df[cap > 0].sort_values("Marcap", ascending=False).head(200)
+    try:
+        df = ranked(fdr.StockListing(market))
+        if len(df) >= 150: return df
+    except Exception: pass
+    mkt = {"KOSPI": "STK", "KOSDAQ": "KSQ"}[market]
+    for back in range(0, 15):                     # long enough for Seollal and Chuseok
+        day = dt.date.today() - dt.timedelta(days=back)
+        try: df = pd.read_csv(f"{CACHE}/krx/{day}.csv", dtype={"Code": str})
+        except Exception: continue                # weekend or holiday: no file
+        df = ranked(df[df["MarketId"] == mkt])
+        if len(df) >= 150:
+            print(f"{market}: today's list has no market caps yet, using {day}", file=sys.stderr)
+            return df
+    raise RuntimeError(f"{market}: no KRX stock list with market caps in the last 15 days")
+
+
+def descriptions():
+    """Industry names per stock code. Only labels, so an older list is fine."""
+    try: return fdr.StockListing("KRX-DESC").set_index("Code")
+    except Exception: pass
+    for back in range(0, 15):
+        day = dt.date.today() - dt.timedelta(days=back)
+        try: return pd.read_csv(f"{CACHE}/desc/{day}.csv", dtype={"Code": str}).set_index("Code")
+        except Exception: continue
+    raise RuntimeError("no KRX description list in the last 15 days")
+
+
 Y1 = pd.Timestamp(dt.date.today()) - pd.DateOffset(years=1)
 out = {"made": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
 
 # --- Korea
-desc = fdr.StockListing("KRX-DESC").set_index("Code")
+desc = descriptions()
 for m, suf, ix, ysym in [("KOSPI", ".KS", "KS11", "^KS11"), ("KOSDAQ", ".KQ", "KQ11", "^KQ11")]:
-    lst = fdr.StockListing(m)
-    lst = lst[lst["Marcap"] > 0].sort_values("Marcap", ascending=False).head(200)
+    lst = listing(m)
     tick = [c + suf for c in lst["Code"]]
     # session date comes from the official index
     idx = fresh(fdr.DataReader(ix, (dt.date.today() - dt.timedelta(days=14)).isoformat()), ysym)
@@ -92,6 +128,7 @@ for m, suf, ix, ysym in [("KOSPI", ".KS", "KS11", "^KS11"), ("KOSDAQ", ".KQ", "K
         ind = desc["Industry"].get(r.Code) if r.Code in desc.index else None
         rows.append({"n": r.Name, "code": r.Code, "p": int(round(p)), "c": round((p / q - 1) * 100, 2),
                      "cap": round(r.Stocks * p / 1e12, 1), "sec": ind if isinstance(ind, str) else ""})
+    if not rows: raise RuntimeError(f"{m}: Yahoo returned no prices for {d_last.date()}")
     rows.sort(key=lambda x: -x["cap"])
     rg = ranges([x["code"] + suf for x in rows], d_last)  # all 200: favourites get ranges too
     for x in rows: put(x, rg.get(x["code"] + suf), 0)
@@ -122,6 +159,7 @@ for t in tick:
     except Exception: cap = 0
     rows.append({"n": t, "full": str(names.get(t, t)), "p": round(float(last[t]), 2),
                  "c": round(float((last[t] / prev[t] - 1) * 100), 2), "cap": round(cap), "sec": str(secs.get(t, ""))})
+if not rows: raise RuntimeError(f"NASDAQ: Yahoo returned no prices for {d_last.date()}")
 rows.sort(key=lambda r: -r["cap"])
 rg = ranges([r["n"] for r in rows], d_last)
 for r in rows: put(r, rg.get(r["n"]), 2)
