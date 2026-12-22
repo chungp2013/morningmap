@@ -137,6 +137,9 @@ a.ext:hover{color:var(--ink)}
 .asof .lv{margin-right:2px}
 .basis .lv{margin-left:6px}
 @media(prefers-reduced-motion:no-preference){.lv{animation:lvp 1.6s ease-in-out infinite}@keyframes lvp{50%{opacity:.35}}}
+.age{margin:-6px 2px 0;font-size:13px;font-weight:700;color:var(--sub)}
+.age.old{margin:0;padding:10px 14px;border-radius:14px;color:var(--ink);background:color-mix(in srgb,#f59f00 22%,var(--card))}
+.asof.old{background:color-mix(in srgb,#f59f00 30%,var(--card))}
 .fresh{position:fixed;z-index:60;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .fresh[hidden]{display:none}
 .mseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px 0 10px}
@@ -359,6 +362,7 @@ if(seen)s.remove();else{const end=()=>{s.classList.add('out');setTimeout(()=>s.r
 
   <section class="pane" id="p-brief" aria-label="브리프">
     <div class="basis" id="basis"></div>
+    <div class="age num" id="age" role="status" hidden></div>
     <h2 class="hero" id="headline"></h2>
     <div class="sb" id="sb"></div>
     <section class="card" aria-labelledby="glH">
@@ -796,6 +800,18 @@ async function openSettings(){
 }
 $('bell').addEventListener('click',()=>{showHelp=false;openSettings()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('sheet').hidden)openSettings()});
+// how old the Korean prices are. Yahoo is ~20 min behind the collection time; the limit is 90 min in market hours
+// (09:00-15:30). After the close the closing price is the latest one, so nothing is shown.
+function showAge(){const LAG=20,MAX=90,CLOSE=930,now=kstNow(),day=now.toISOString().slice(0,10),w=now.getUTCDay(),
+    m=now.getUTCHours()*60+now.getUTCMinutes(),hm=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
+  let t='',old=false;
+  if(DATA.live&&DATA.KOSPI.date===day){const [H,M]=DATA.live.t.split(':').map(Number),at=H*60+M-LAG;
+    if(at<CLOSE){const a=Math.max(m-at,0);old=Math.min(m,CLOSE)-at>MAX;
+      t=m>CLOSE+LAG?`${hm(at)}쯤 가격 · 오늘 종가가 아니에요`:`약 ${a<60?a+'분':Math.floor(a/60)+'시간'+(a%60?' '+a%60+'분':'')} 전 가격`+(old?' · 90분이 넘었어요':'')}}
+  else if(w&&w<6&&DATA.KOSPI.date<day&&m>=540+MAX){old=true;t=`오늘 한국 시세가 아직 없어요 · ${md(DATA.KOSPI.date)} 종가예요 (휴장일이면 정상)`}
+  $('age').hidden=!t;$('age').textContent=t;$('age').classList.toggle('old',old);$('asof').classList.toggle('old',old)}
+const kstNow=()=>new Date(Date.now()+324e5);
+showAge();setInterval(showAge,60000);document.addEventListener('visibilitychange',showAge);
 // newer page on the server: reload when coming back to the app, offer a button while it stays open
 {const home=/\/(index\.html)?$/.test(location.pathname);
  const newer=async()=>{try{const t=await(await fetch('./index.html',{cache:'no-store'})).text(),m=t.match(/"made": ?"([^"]+)"/);return!!m&&m[1]!==DATA.made}catch(e){return false}};
