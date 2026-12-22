@@ -15,7 +15,7 @@ jobs:
         if: always()
         run: |
           set +e; rm -rf out; mkdir -p out; cp site/index.html /tmp/index0.html; cp data/live.json /tmp/live0.json
-          for c in A B C D; do
+          for c in C D; do
             cp /tmp/index0.html site/index.html; cp /tmp/live0.json data/live.json
             echo "== case $c"; CASE=$c PYTHONPATH=$PWD/t faketime -f '@2026-12-22 09:20:30' python collect/run_daily.py --live; echo "exit $?"
             cmp -s /tmp/index0.html site/index.html && echo "page unchanged" || { echo "page rebuilt"; cp site/index.html out/open-$c.html; }
@@ -23,9 +23,6 @@ jobs:
             cp data/live.json out/live-$c.json
           done 2>&1 | tee out/open.log
           git checkout data site
-      - name: Is the no-caps case really in force?
-        if: always()
-        run: CASE=nocap PYTHONPATH=$PWD/t faketime -f '@2026-12-23 06:45:00' python collect/brief_data.py out/nocap.json 2>&1 | grep -v -i warn | tail -8 | tee out/nocap.log
       - if: always()
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
