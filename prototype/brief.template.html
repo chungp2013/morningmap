@@ -138,8 +138,6 @@ a.ext:hover{color:var(--ink)}
 .basis .lv{margin-left:6px}
 @media(prefers-reduced-motion:no-preference){.lv{animation:lvp 1.6s ease-in-out infinite}@keyframes lvp{50%{opacity:.35}}}
 .age{margin:-6px 2px 0;font-size:13px;font-weight:700;color:var(--sub)}
-.age.old{margin:0;padding:10px 14px;border-radius:14px;color:var(--ink);background:color-mix(in srgb,#f59f00 22%,var(--card))}
-.asof.old{background:color-mix(in srgb,#f59f00 30%,var(--card))}
 .fresh{position:fixed;z-index:60;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .fresh[hidden]{display:none}
 .mseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px 0 10px}
@@ -355,7 +353,7 @@ if(seen)s.remove();else{const end=()=>{s.classList.add('out');setTimeout(()=>s.r
       <h1 class="ttl" id="ttl"></h1>
       <div class="acts"><span class="asof num" id="asof"></span>
         <button type="button" class="ib inst" id="inst" hidden><i class="ti ti-download" aria-hidden="true"></i>설치</button>
-        <button type="button" class="ib" id="bell" aria-label="설정"><i class="ti ti-settings" aria-hidden="true" id="bellI"></i><span id="bellT" hidden></span></button></div>
+        <button type="button" class="ib" id="bell" aria-label="설정"><i class="ti ti-settings" aria-hidden="true" id="bellI"></i></button></div>
     </div>
     <div class="mseg" id="tabs" role="tablist" aria-label="시장 선택" hidden></div>
   </div>
@@ -753,63 +751,35 @@ function closeSheet(){$('sheet').hidden=true;lastFocus&&lastFocus.focus&&lastFoc
 $('sheet').addEventListener('click',e=>{if(e.target.closest('#shFav'))favToggle(shS);else if(e.target.id==='sheet'||e.target.closest('#shClose'))closeSheet()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeSheet()});
 
-// app: install button, offline worker, settings (notification on/off + time, theme, start screen)
-const VAPID=/*__VAPID__*/null;
-const TIMES=['07:00','07:30','08:00','08:30','09:00'];
+// app: install button, offline worker, settings (theme, start screen)
 const ls={g:(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}},s:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
-let swReg=null,instEv=null;
+let instEv=null;
 const standalone=matchMedia('(display-mode: standalone)').matches;
-const canPush='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&!!VAPID;
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').then(r=>{swReg=r;bellState()}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').then(r=>r.pushManager&&r.pushManager.getSubscription()).then(s=>s&&s.unsubscribe()).catch(()=>{});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(!standalone)$('inst').hidden=false});
 addEventListener('appinstalled',()=>{$('inst').hidden=true;toast('홈 화면에 모닝맵 설치됨')});
 $('inst').addEventListener('click',async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice;instEv=null;$('inst').hidden=true});
-const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
-async function getSub(){if(!canPush)return null;const r=swReg||await navigator.serviceWorker.ready;swReg=r;return r.pushManager.getSubscription()}
-// this phone's push address + chosen time (copied by a long press on the 설정 title, for one-time registration)
-async function record(){const s=await getSub().catch(()=>null);return s?JSON.stringify({t:ls.g('mb.ntime','07:00'),s}):''}
-async function bellState(){const s=await getSub().catch(()=>null);$('bell').classList.toggle('on',!!s);
-  $('bellI').className='ti '+(s?'ti-bell-ringing':'ti-settings');$('bellT').hidden=!s;$('bellT').textContent=s?ls.g('mb.ntime','07:00'):''}
-async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){prompt('복사해서 쓰세요',t)}}
 const startPref=()=>{const v=ls.g('mb.start','brief');return TABS.includes(v)?v:v==='FAV'?'fav':v==='KOSPI'?'map':'brief'};
-let showHelp=false;const perm=()=>'Notification' in window?Notification.permission:'none';
 const chip=(v,cur,lab,dis)=>`<button type="button" data-v="${v}" aria-pressed="${v===cur}"${dis?' disabled':''}>${lab||v}</button>`;
-async function openSettings(){
+function openSettings(){
   lastFocus=document.activeElement;shS=null;
-  const s=await getSub().catch(()=>null),on=!!s,t=ls.g('mb.ntime','07:00'),
-    denied=perm()==='denied',th=ls.g('mb.theme','auto'),st=startPref();
+  const th=ls.g('mb.theme','auto'),st=startPref();
   $('pan').innerHTML=`<div class="grab"></div><div class="d-flex justify-content-between align-items-center gap-2 mb-2"><h3 class="m-0" id="shName" style="font-size:22px;font-weight:800">설정</h3>
 <button type="button" class="x" id="shClose" aria-label="닫기"><i class="ti ti-x"></i></button></div>
 <div class="set">
-<section><h4>알림</h4><div class="grp">
- <div class="srow"><span><b>매일 브리프 알림</b>${!canPush?'<small>Android Chrome에서 쓸 수 있어요</small>':denied?'<small>휴대폰에서 알림이 막혀 있어요</small>':''}</span>
-  <button type="button" class="sw" role="switch" id="swN" aria-label="매일 브리프 알림" aria-checked="${on}"${!canPush?' disabled':''}></button></div>
- ${denied&&(showHelp||!on)?`<div class="help" role="note"><b>알림 허용하는 법</b><ol><li>홈 화면의 모닝맵 아이콘을 길게 누르기 → <b>앱 정보</b></li><li><b>알림</b> → <b>허용</b>으로 켜기</li><li>여기로 돌아와 다시 켜기</li></ol><small>Chrome에서 보는 중이면: 주소창 왼쪽 아이콘 → <b>권한</b> → <b>알림 허용</b></small><button type="button" class="sbtn" id="ntRe"><i class="ti ti-refresh"></i>다시 확인</button></div>`:''}
- <div class="srow col"><b>알림 시간</b><div class="chips" id="tms">${TIMES.map(v=>chip(v,t,'',!on)).join('')}</div></div>
- <div class="srow"><b>테스트 알림</b><button type="button" class="sbtn" id="ntTest"${'Notification' in window?'':' disabled'}><i class="ti ti-send"></i>보내기</button></div>
-</div></section>
 <section><h4>화면</h4><div class="grp">
  <div class="srow col"><b>테마</b><div class="chips c3" id="ths">${chip('auto',th,'자동')}${chip('light',th,'라이트')}${chip('dark',th,'다크')}</div></div>
  <div class="srow col"><b>시작 화면</b><div class="chips c3" id="sts">${chip('brief',st,'브리프')}${chip('map',st,'지도')}${chip('fav',st,'관심')}</div></div>
 </div></section>
 </div>`;
-  let lp;const h=$('shName');
-  h.addEventListener('pointerdown',()=>{lp=setTimeout(async()=>{const r=await record();if(r)copy(r,'등록 코드 복사됨')},900)});
-  ['pointerup','pointerleave','pointercancel'].forEach(k=>h.addEventListener(k,()=>clearTimeout(lp)));
   $('sheet').hidden=false;$('shClose').focus();
 }
-$('bell').addEventListener('click',()=>{showHelp=false;openSettings()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('sheet').hidden)openSettings()});
-// how old the Korean prices are. Yahoo is ~20 min behind the collection time; the limit is 90 min in market hours
-// (09:00-15:30). After the close the closing price is the latest one, so nothing is shown.
-function showAge(){const LAG=20,MAX=90,CLOSE=930,now=kstNow(),day=now.toISOString().slice(0,10),w=now.getUTCDay(),
-    m=now.getUTCHours()*60+now.getUTCMinutes(),hm=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
-  let t='',old=false;
-  if(DATA.live&&DATA.KOSPI.date===day){const [H,M]=DATA.live.t.split(':').map(Number),at=H*60+M-LAG;
-    if(at<CLOSE){const a=Math.max(m-at,0);old=Math.min(m,CLOSE)-at>MAX;
-      t=m>CLOSE+LAG?`${hm(at)}쯤 가격 · 오늘 종가가 아니에요`:`약 ${a<60?a+'분':Math.floor(a/60)+'시간'+(a%60?' '+a%60+'분':'')} 전 가격`+(old?' · 90분이 넘었어요':'')}}
-  else if(w&&w<6&&DATA.KOSPI.date<day&&m>=540+MAX){old=true;t=`오늘 한국 시세가 아직 없어요 · ${md(DATA.KOSPI.date)} 종가예요 (휴장일이면 정상)`}
-  $('age').hidden=!t;$('age').textContent=t;$('age').classList.toggle('old',old);$('asof').classList.toggle('old',old)}
+$('bell').addEventListener('click',openSettings);
+// how old the Korean prices are, in market hours only (Yahoo is ~20 min behind the collection time)
+function showAge(){const now=kstNow(),m=now.getUTCHours()*60+now.getUTCMinutes();let t='';
+  if(DATA.live&&DATA.live.open&&DATA.KOSPI.date===now.toISOString().slice(0,10)&&m<930){const [H,M]=DATA.live.t.split(':').map(Number),a=Math.max(m-(H*60+M-20),0);
+    t=`약 ${a<60?a+'분':Math.floor(a/60)+'시간'+(a%60?' '+a%60+'분':'')} 전 가격`}
+  $('age').hidden=!t;$('age').textContent=t}
 const kstNow=()=>new Date(Date.now()+324e5);
 showAge();setInterval(showAge,60000);document.addEventListener('visibilitychange',showAge);
 // newer page on the server: reload when coming back to the app, offer a button while it stays open
@@ -818,20 +788,10 @@ showAge();setInterval(showAge,60000);document.addEventListener('visibilitychange
  if(home){document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&await newer())location.reload()});
   setInterval(async()=>{if(!document.hidden&&$('fresh').hidden&&await newer())$('fresh').hidden=false},ON?180000:900000)}
  $('fresh').addEventListener('click',()=>location.reload())}
-$('pan').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+$('pan').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
   const grp=b.parentElement.id;
-  if(b.id==='swN'){b.disabled=true;try{
-      const s=await getSub();
-      if(s){await s.unsubscribe();toast('알림 꺼짐')}
-      else{if(perm()==='denied'||await Notification.requestPermission()!=='granted'){showHelp=true;openSettings();return}
-        const r=swReg||await navigator.serviceWorker.ready;await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});toast('알림 켜짐')}
-      await bellState();openSettings()}catch(err){toast('알림을 바꾸지 못했어요');openSettings()}}
-  else if(grp==='tms'){ls.s('mb.ntime',b.dataset.v);await bellState();openSettings()}
-  else if(grp==='ths'){const v=b.dataset.v;ls.s('mb.theme',v==='auto'?null:v);if(v==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v;openSettings()}
-  else if(grp==='sts'){ls.s('mb.start',b.dataset.v);openSettings()}
-  else if(b.id==='ntRe'){showHelp=perm()==='denied';if(showHelp)toast('아직 막혀 있어요');openSettings()}
-  else if(b.id==='ntTest'){if(perm()!=='granted'&&(perm()==='denied'||await Notification.requestPermission()!=='granted')){showHelp=true;openSettings();return}
-    const r=swReg||await navigator.serviceWorker.ready;r.showNotification('모닝맵 알림 테스트',{body:NOTES.headline,icon:'icon-192.png',badge:'badge-96.png',tag:'test'})}});
+  if(grp==='ths'){const v=b.dataset.v;ls.s('mb.theme',v==='auto'?null:v);if(v==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v;openSettings()}
+  else if(grp==='sts'){ls.s('mb.start',b.dataset.v);openSettings()}});
 
 {const h=fromHash();setMkt(h.k||(MK[ls.g('mb.market')]?ls.g('mb.market'):'KOSPI'));go(h.t||startPref())}
 }
