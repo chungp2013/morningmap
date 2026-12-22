@@ -730,8 +730,8 @@ function openSheet(s0,m=cur){
       [`https://www.nasdaq.com/market-activity/stocks/${tk}/news-headlines`,'Nasdaq 뉴스','종목 기사','s'],
       ...(s.nosec?[]:[[`https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(s.n)}`,'SEC EDGAR','공시·실적 보고서','s']])]
     :[[`https://kind.krx.co.kr/common/companysummary.do?method=searchCompanySummary&strIsurCd=${encodeURIComponent(s.code.slice(0,5))}`,'KRX KIND','기업개요·공시','p'],
-      [`https://finance.naver.com/item/main.naver?code=${encodeURIComponent(s.code)}`,'네이버 증권','시세·차트','s'],
-      [`https://finance.naver.com/item/news.naver?code=${encodeURIComponent(s.code)}`,'네이버 증권 뉴스','종목 기사','s']];
+      [`https://m.stock.naver.com/domestic/stock/${encodeURIComponent(s.code)}/total`,'네이버 증권','시세·차트','s'],
+      [`https://m.stock.naver.com/domestic/stock/${encodeURIComponent(s.code)}/news`,'네이버 증권 뉴스','종목 기사','s']];
   $('pan').innerHTML=`<div class="grab"></div>
 <div class="d-flex justify-content-between align-items-start gap-2"><span class="shl${L&&L.dk?' dk':''}">${L?`<img src="${L.u}" alt="">`:`<b>${ini(s.t||s.n)}</b>`}</span>
 <div class="shb"><button type="button" class="fbtn" id="shFav"></button><button type="button" class="x" id="shClose" aria-label="닫기"><i class="ti ti-x"></i></button></div></div>
