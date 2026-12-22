@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>모닝맵</title>
+<title>한눈증시</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#101318">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-v2-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon-v2.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.7.5/dist/css/tabler.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.53.0/dist/tabler-icons.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -352,7 +352,7 @@ a.ext:hover{color:var(--ink)}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><div class="sp-c"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#101318"/><g transform="translate(256 256) scale(1.12) translate(-256 -256)"><path d="M186 190a70 70 0 0 1 140 0z" fill="#fcc419"/><rect x="96" y="202" width="150" height="190" rx="18" fill="#e03131"/><rect x="258" y="202" width="158" height="100" rx="18" fill="#1971c2"/><rect x="258" y="314" width="70" height="78" rx="18" fill="#ff8787"/><rect x="340" y="314" width="76" height="78" rx="18" fill="#74c0fc"/></g></svg><b>모닝맵</b></div><div class="sp-by"><small>MADE BY</small><span><svg class="pswc" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="30" fill="#101318"/><g fill="#fff" font-family="Pretendard Variable,Pretendard,system-ui,sans-serif" font-weight="900" font-size="40" text-anchor="middle" letter-spacing="-1"><text x="60" y="54">PS</text><text x="60" y="97">WC</text></g><rect x="26" y="63" width="34" height="5" rx="2.5" fill="#ff6b6b"/><rect x="60" y="63" width="34" height="5" rx="2.5" fill="#4dabf7"/></svg><b>PSWC</b></span></div></div>
+<div id="splash" aria-hidden="true"><div class="sp-c"><svg viewBox="36 32 440 440" aria-hidden="true"><path d="M86 262 186 154 268 202 418 108" fill="none" stroke="#e2352b" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><circle cx="256" cy="330" r="92" fill="#14161b"/></svg><b>한눈증시</b></div><div class="sp-by"><small>MADE BY</small><span><svg class="pswc" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="30" fill="#101318"/><g fill="#fff" font-family="Pretendard Variable,Pretendard,system-ui,sans-serif" font-weight="900" font-size="40" text-anchor="middle" letter-spacing="-1"><text x="60" y="54">PS</text><text x="60" y="97">WC</text></g><rect x="26" y="63" width="34" height="5" rx="2.5" fill="#ff6b6b"/><rect x="60" y="63" width="34" height="5" rx="2.5" fill="#4dabf7"/></svg><b>PSWC</b></span></div></div>
 <script>{const s=document.getElementById('splash');let seen=null;try{seen=sessionStorage.getItem('mb.sp');sessionStorage.setItem('mb.sp','1')}catch(e){}
 if(seen)s.remove();else{const end=()=>{s.classList.add('out');setTimeout(()=>s.remove(),320)};setTimeout(end,1000);s.addEventListener('click',end)}}</script>
 <div class="wrap">
@@ -604,7 +604,7 @@ const TABS=['brief','map','quote','fav'],TT={brief:'',map:'지도',quote:'시세
 let tab='brief';
 const wd=s=>'일월화수목금토'[new Date(s+'T12:00:00Z').getUTCDay()];
 function head(){const mk=tab==='map'||tab==='quote',d=mk?DATA[cur].date:DATA.KOSPI.date;
-  $('ttl').innerHTML=tab==='brief'?`<span class="brand"><span class="mk"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#101318"/><g transform="translate(256 256) scale(1.12) translate(-256 -256)"><path d="M186 190a70 70 0 0 1 140 0z" fill="#fcc419"/><rect x="96" y="202" width="150" height="190" rx="18" fill="#e03131"/><rect x="258" y="202" width="158" height="100" rx="18" fill="#1971c2"/><rect x="258" y="314" width="70" height="78" rx="18" fill="#ff8787"/><rect x="340" y="314" width="76" height="78" rx="18" fill="#74c0fc"/></g></svg></span>모닝맵</span>`:TT[tab];
+  $('ttl').innerHTML=tab==='brief'?`<span class="brand"><span class="mk"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#fff"/><path d="M86 262 186 154 268 202 418 108" fill="none" stroke="#e2352b" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><circle cx="256" cy="330" r="92" fill="#14161b"/></svg></span>한눈증시</span>`:TT[tab];
   const lt=lvOf(mk?cur:'KOSPI');$('asof').innerHTML=lt&&ON?`${LVD}${md(d)} (${wd(d)}) ${lt}`:lt?`<i class="ti ti-calendar" aria-hidden="true"></i>${md(d)} (${wd(d)}) ${lt}`:`<i class="ti ti-calendar" aria-hidden="true"></i>${md(d)} (${wd(d)}) 마감`;
   $('tabs').hidden=!mk;$('asof').hidden=tab==='brief';
   document.documentElement.style.setProperty('--acc',tab==='fav'?'var(--fav)':tab==='brief'?'var(--ink)':`var(${MK[cur].acc})`)}
@@ -794,7 +794,7 @@ let instEv=null;
 const standalone=matchMedia('(display-mode: standalone)').matches;
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').then(r=>r.pushManager&&r.pushManager.getSubscription()).then(s=>s&&s.unsubscribe()).catch(()=>{});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(!standalone)$('inst').hidden=false});
-addEventListener('appinstalled',()=>{$('inst').hidden=true;toast('홈 화면에 모닝맵 설치됨')});
+addEventListener('appinstalled',()=>{$('inst').hidden=true;toast('홈 화면에 한눈증시 설치됨')});
 $('inst').addEventListener('click',async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice;instEv=null;$('inst').hidden=true});
 const chip=(v,cur,lab,dis)=>`<button type="button" data-v="${v}" aria-pressed="${v===cur}"${dis?' disabled':''}>${lab||v}</button>`;
 function openSettings(){

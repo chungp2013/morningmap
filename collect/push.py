@@ -32,7 +32,7 @@ def message(today):
     kr = dt.date.fromisoformat(d["KOSPI"]["date"])
     idx = {i["k"]: i for i in d["idx"]}
     moves = " · ".join(f"{lab} {sgn(idx[k]['c'])}" for k, lab in MK if k in idx)
-    return {"title": f"모닝맵 · {kr.month}/{kr.day} ({WD[kr.weekday()]}) 마감",
+    return {"title": f"한눈증시 · {kr.month}/{kr.day} ({WD[kr.weekday()]}) 마감",
             "body": f"{n['headline']}\n{moves}", "url": URL}
 
 
@@ -62,7 +62,7 @@ def main():
     now = dt.datetime.now(KST)
     today = now.date()
     if "--test" in sys.argv:
-        msg = {"title": "모닝맵 알림 테스트", "body": "이 알림이 보이면 설정한 시간에 매일 알림이 와요.", "url": URL}
+        msg = {"title": "한눈증시 알림 테스트", "body": "이 알림이 보이면 설정한 시간에 매일 알림이 와요.", "url": URL}
     else:
         if not (ROOT / "site" / f"{today}.html").exists():
             log("no page today (holiday skip) -> no notification"); return 0

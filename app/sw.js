@@ -1,4 +1,4 @@
-// 모닝맵 service worker: keeps the last brief for offline reading, and shows the 07:00 notification.
+// 한눈증시 service worker: keeps the last brief for offline reading, and shows the 07:00 notification.
 const CACHE = 'mm-v2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
@@ -13,8 +13,8 @@ self.addEventListener('fetch', e => {
 
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = {body: e.data && e.data.text()}; }
-  e.waitUntil(self.registration.showNotification(d.title || '모닝맵', {
-    body: d.body || '오늘 브리프가 도착했어요', icon: 'icon-192.png', badge: 'badge-96.png',
+  e.waitUntil(self.registration.showNotification(d.title || '한눈증시', {
+    body: d.body || '오늘 브리프가 도착했어요', icon: 'icon-v2-192.png', badge: 'badge-v2-96.png',
     tag: 'brief', renotify: true, data: {url: d.url || './'}
   }));
 });

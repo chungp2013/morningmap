@@ -1,6 +1,6 @@
 {
-  "name": "모닝맵",
-  "short_name": "모닝맵",
+  "name": "한눈증시",
+  "short_name": "한눈증시",
   "description": "코스피 · 코스닥 · 나스닥 아침 브리프",
   "id": "./",
   "start_url": "./",
@@ -11,8 +11,8 @@
   "background_color": "#ffffff",
   "theme_color": "#101318",
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
-    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {"src": "icon-v2-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-v2-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-v2-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ]
 }
