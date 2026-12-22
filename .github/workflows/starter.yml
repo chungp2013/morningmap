@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   actions: write
-concurrency: starter
+concurrency: starter-test
 jobs:
   start:
     runs-on: ubuntu-latest
@@ -17,8 +17,8 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          alive=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/prices.yml/runs?per_page=20&branch=main" \
+          alive=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/prices.yml/runs?per_page=20&branch=test-chain" \
             --jq '[.workflow_runs[] | select(.status != "completed")] | length')
           if [ "$alive" -gt 0 ]; then echo "the chain is running"; exit 0; fi
-          gh workflow run prices.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh workflow run prices.yml --repo "$GITHUB_REPOSITORY" --ref test-chain
           sleep 20                # so the next starter sees it
