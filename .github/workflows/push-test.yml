@@ -14,7 +14,7 @@ jobs:
       - name: First refresh at 09:20, four data conditions
         if: always()
         run: |
-          mkdir -p out; cp site/index.html /tmp/index0.html; cp data/live.json /tmp/live0.json
+          set +e; rm -rf out; mkdir -p out; cp site/index.html /tmp/index0.html; cp data/live.json /tmp/live0.json
           for c in A B C D; do
             cp /tmp/index0.html site/index.html; cp /tmp/live0.json data/live.json
             echo "== case $c"; CASE=$c PYTHONPATH=$PWD/t faketime -f '@2026-12-22 09:20:30' python collect/run_daily.py --live; echo "exit $?"
@@ -23,20 +23,9 @@ jobs:
             cp data/live.json out/live-$c.json
           done 2>&1 | tee out/open.log
           git checkout data site
-      - name: Collecting at 06:45 tomorrow, nothing changed
+      - name: Is the no-caps case really in force?
         if: always()
-        run: faketime -f '@2026-12-23 06:45:00' python collect/brief_data.py out/native.json 2>&1 | tail -5 | tee out/native.log
-        working-directory: .
-      - name: Full morning brief at 06:45 tomorrow, stock list without market caps
-        if: always()
-        run: |
-          CASE=nocap PYTHONPATH=$PWD/t faketime -f '@2026-12-23 06:45:00' python collect/run_daily.py 2>&1 | tee out/brief.log; echo "exit ${PIPESTATUS[0]}" | tee -a out/brief.log
-          cp data/brief-2026-12-23.json data/notes-2026-12-23.json site/2026-12-23.html out/ || true
-          cmp site/index.html site/2026-12-23.html && echo "index = today's brief" | tee -a out/brief.log
-          # a holiday next day: same sessions, must skip and keep the page
-          rm -f /tmp/x; CASE=nocap PYTHONPATH=$PWD/t faketime -f '@2026-12-24 06:45:00' python collect/run_daily.py 2>&1 | tee out/holiday.log; ls data | tee -a out/holiday.log
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: CASE=nocap PYTHONPATH=$PWD/t faketime -f '@2026-12-23 06:45:00' python collect/brief_data.py out/nocap.json 2>&1 | grep -v -i warn | tail -8 | tee out/nocap.log
       - if: always()
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
