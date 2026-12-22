@@ -20,6 +20,7 @@ new MutationObserver(f).observe(r,{attributes:true,attributeFilter:['data-theme'
   --bg:#f2f4f7;--card:#fff;--ink:#101318;--sub:#6b7280;--line:#e5e7eb;--chip:#f1f3f5;
   --up:#e03131;--dn:#1971c2;--shadow:0 1px 2px rgba(16,19,24,.04),0 6px 20px rgba(16,19,24,.06);
   --kospi:#7048e8;--kosdaq:#0ca678;--nasdaq:#f08c00;--fav:#f59f00;--acc:var(--kospi);
+  --kospi-s:#6741d9;--kosdaq-s:#087f5b;--nasdaq-s:#b8500a;
   --tblr-font-sans-serif:"Pretendard Variable",Pretendard,system-ui,sans-serif}
 [data-bs-theme=dark]{--bg:#090b0f;--card:#13161c;--ink:#f1f3f5;--sub:#8c94a3;--line:#232731;--chip:#1c2028;
   --up:#ff6b6b;--dn:#4dabf7;--shadow:none;--kospi:#9775fa;--kosdaq:#20c997;--nasdaq:#ffa94d;--fav:#fcc419}
@@ -140,15 +141,19 @@ a.ext:hover{color:var(--ink)}
 .age{margin:-6px 2px 0;font-size:13px;font-weight:700;color:var(--sub)}
 .fresh{position:fixed;z-index:60;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .fresh[hidden]{display:none}
-.mseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px 0 10px}
-.tab{position:relative;display:grid;gap:1px;justify-items:start;padding:7px 11px 8px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:left;overflow:hidden;min-height:50px}
-.tab .t1{display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px}
-.tab .t2{font-size:13px;font-weight:700}
-.tab::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--m);transform:scaleX(0);transition:transform .25s}
-.tab[aria-selected=true]{border-color:color-mix(in srgb,var(--m) 55%,var(--line));background:color-mix(in srgb,var(--m) 10%,var(--card))}
-.tab[aria-selected=true]::after{transform:scaleX(1)}
-.tab[aria-selected=false] .t1{color:var(--sub)}
+.mseg{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:2px 0 10px;padding:4px;border-radius:18px;background:color-mix(in srgb,var(--ink) 8%,var(--bg));touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.mth{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:14px;background:var(--ms);transform:translateX(calc(var(--i,0)*100%))}
+.tab{position:relative;display:grid;gap:3px;align-content:center;min-height:60px;padding:7px 11px;border:0;border-radius:14px;background:none;text-align:left}
+.tab .t1{display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:800;font-size:16px;letter-spacing:-.02em;white-space:nowrap}
+.tab .t2{font-size:14px;font-weight:800;white-space:nowrap}
+.tab .ms{flex:none;width:30px;height:16px;overflow:visible}
+@media(max-width:370px){.tab{padding:7px 8px}.tab .ms{width:24px}}
+.tab[aria-selected=true],.tab[aria-selected=true] .t2,.tab[aria-selected=true] .ms{color:#fff}
+@media(prefers-reduced-motion:no-preference){.mth{transition:transform .26s cubic-bezier(.3,.8,.3,1),background .26s}.tab,.tab .t2,.tab .ms{transition:color .18s}}
 .pane{display:grid;gap:14px;padding-top:4px}
+.wrap{min-height:100vh;min-height:100dvh;touch-action:pan-y pinch-zoom}
+@media(prefers-reduced-motion:no-preference){.pane.back{transition:transform .2s ease-out}.pane.inR{animation:pinR .24s cubic-bezier(.2,.8,.3,1)}.pane.inL{animation:pinL .24s cubic-bezier(.2,.8,.3,1)}
+@keyframes pinR{from{opacity:.2;transform:translateX(72px)}}@keyframes pinL{from{opacity:.2;transform:translateX(-72px)}}}
 .wrap{max-width:560px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .tbar{position:fixed;left:0;right:0;bottom:0;z-index:40;border-top:1px solid var(--line);padding:4px 8px env(safe-area-inset-bottom);
   background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);user-select:none}
@@ -502,9 +507,10 @@ ${i.h?`<span class="rg"><span class="lo num"><small>저</small>${f(i.l)}</span>$
 ${b?`<span class="tx"><span>${esc(b.t)}</span><i class="ti ti-chevron-right" aria-hidden="true"></i></span>`:''}</button>`}).join('');
 $('sb').addEventListener('click',e=>{const b=e.target.closest('.sr');if(b){setMkt(b.dataset.k);go('quote',true)}});
 
-// market switcher (지도 · 시세)
-$('tabs').innerHTML=KEYS.map(k=>{const i=ixOf(k);return `<button type="button" role="tab" class="tab" data-k="${k}" aria-selected="false" style="--m:var(${MK[k].acc})">
-<span class="t1">${MK[k].n}</span><span class="t2 num ${cls(i.c)}">${sgn(i.c)}</span></button>`}).join('');
+// market picker (지도 · 시세): tap one, or slide a finger along it
+const mline=a=>{const lo=Math.min(...a),r=Math.max(...a)-lo||1;return `<svg class="ms" viewBox="0 0 32 16" aria-hidden="true"><polyline points="${a.map((v,i)=>(i/(a.length-1)*32).toFixed(1)+','+(14.5-(v-lo)/r*13).toFixed(1)).join(' ')}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`};
+$('tabs').innerHTML='<span class="mth" role="presentation"></span>'+KEYS.map(k=>{const i=ixOf(k),c=cls(i.c);return `<button type="button" role="tab" class="tab" data-k="${k}" aria-selected="false" aria-label="${MK[k].n} ${sgn(i.c)}">
+<span class="t1">${MK[k].n}${mline(i.spark).replace('class="ms"',`class="ms ${c}"`)}</span><span class="t2 num ${c}">${i.c>0?'▲ ':i.c<0?'▼ ':''}${Math.abs(i.c).toFixed(2)}%</span></button>`}).join('');
 $('favIc').innerHTML=STAR;
 
 // squarified treemap
@@ -603,8 +609,9 @@ function head(){const mk=tab==='map'||tab==='quote',d=mk?DATA[cur].date:DATA.KOS
   document.documentElement.style.setProperty('--acc',tab==='fav'?'var(--fav)':tab==='brief'?'var(--ink)':`var(${MK[cur].acc})`)}
 function setMkt(k){if(!MK[k])return;cur=k;animate=true;
   $('tabs').querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.k===k));
+  $('tabs').style.setProperty('--i',KEYS.indexOf(k));$('tabs').style.setProperty('--ms',`var(${MK[k].acc}-s)`);
   const i=ixOf(k);
-  $('idl').innerHTML=`<span><b class="num">${ixv(k,i.v)}</b> <span class="chg num ${cls(i.c)}">${i.c>0?'▲':i.c<0?'▼':''} ${absd(i.spark,2)} (${sgn(i.c)})</span></span><small>시총 Top 20</small>`;
+  $('idl').innerHTML=`<span><b class="num">${ixv(k,i.v)}</b> <span class="chg num ${cls(i.c)}">${i.c>0?'▲':i.c<0?'▼':''} ${absd(i.spark,2)}</span></span><small>시총 Top 20</small>`;
   $('t20p').textContent='종목 · '+(lvOf(k)&&ON?'현재가':'종가');$('t20H').textContent=(isUS(k)?'나스닥100':MK[k].n)+' Top 20 시세';
   drawCard();drawT20();drawMovers();if(tab==='map')drawMap();head();
   if(tab==='map'||tab==='quote')hash();try{localStorage.setItem('mb.market',k)}catch(e){}}
@@ -625,11 +632,32 @@ $('tbar').addEventListener('keydown',e=>{if(!/Arrow(Left|Right)/.test(e.key))ret
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)setMkt(b.dataset.k)});
 $('tabs').addEventListener('keydown',e=>{if(!/Arrow(Left|Right)/.test(e.key))return;const n=(KEYS.indexOf(cur)+(e.key==='ArrowRight'?1:2))%3;setMkt(KEYS[n]);$('tabs').querySelectorAll('.tab')[n].focus()});
 const phone=matchMedia('(max-width: 991px)');
-// swipe left/right on 지도 or 시세 to change market
-['p-map','p-quote'].forEach(id=>{let sx=0,sy=0;const el=$(id);
- el.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
- el.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;
-   if(Math.abs(dx)>60&&Math.abs(dy)<40)setMkt(KEYS[(KEYS.indexOf(cur)+(dx<0?1:2))%3])},{passive:true})});
+{const el=$('tabs');let on=false;
+ const at=e=>{const r=el.getBoundingClientRect();return KEYS[Math.max(0,Math.min(2,Math.floor((e.clientX-r.left)/r.width*3)))]};
+ el.addEventListener('pointerdown',e=>{on=e.isPrimary&&e.button===0});
+ addEventListener('pointermove',e=>{if(on&&e.isPrimary){const k=at(e);if(k!==cur)setMkt(k)}});
+ ['pointerup','pointercancel'].forEach(n=>addEventListener(n,()=>{on=false}))}
+// swipe the screen sideways. Setting mb.swipe: menu = next / previous menu tab (default), market = 지도 · 시세 change market, off
+const swPref=()=>{const v=ls.g('mb.swipe','menu');return ['menu','market','off'].includes(v)?v:'menu'};
+{let s=null,ate=0;
+ const next=d=>swPref()==='menu'?TABS[TABS.indexOf(tab)+d]:tab==='map'||tab==='quote'?KEYS[KEYS.indexOf(cur)+d]:undefined;
+ const rest=()=>{const p=s.p;s=null;p.classList.add('back');p.style.transform='';setTimeout(()=>p.classList.remove('back'),220)};
+ const w=document.querySelector('.wrap');   // the whole screen, so the empty space under a short tab works too
+  w.addEventListener('pointerdown',e=>{if(!e.isPrimary){if(s)rest();return}
+    if(e.pointerType==='mouse'||swPref()==='off'||e.target.closest('#tabs,input,.sug'))return;
+    s={p:$('p-'+tab),x:e.clientX,y:e.clientY,t:e.timeStamp,dx:0,h:false}});
+  w.addEventListener('pointermove',e=>{if(!s||!e.isPrimary)return;const dx=e.clientX-s.x,dy=e.clientY-s.y;
+    if(!s.h){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;if(Math.abs(dx)<Math.abs(dy)*1.3){s=null;return}s.h=true}
+    s.dx=dx;s.p.style.transform=`translateX(${dx*(next(dx<0?1:-1)?.6:.15)}px)`});
+  w.addEventListener('pointerup',e=>{if(!s||!e.isPrimary)return;if(!s.h){s=null;return}
+    ate=e.timeStamp;const dx=s.dx,d=dx<0?1:-1,n=next(d),fast=Math.abs(dx)/Math.max(e.timeStamp-s.t,1)>.45;
+    if(!n||!(Math.abs(dx)>64||fast&&Math.abs(dx)>28))return rest();
+    s.p.style.transform='';s=null;if(MK[n])setMkt(n);else go(n,true);
+    const q=$('p-'+tab),c=d>0?'inR':'inL';q.classList.remove('inR','inL');void q.offsetWidth;q.classList.add(c);q.addEventListener('animationend',ev=>{if(ev.target===q)q.classList.remove(c)})});
+  // without this the browser starts a fling of its own, and a quick tap right after a swipe is lost
+  w.addEventListener('touchmove',e=>{if(s&&s.h&&e.cancelable)e.preventDefault()},{passive:false});
+  w.addEventListener('pointercancel',()=>{if(s)rest()});
+  w.addEventListener('click',e=>{if(ate&&e.timeStamp-ate<350){e.preventDefault();e.stopPropagation()}},true)}
 // #brief  #map/kospi  #quote/nasdaq  #fav  (old links: #kospi → 지도)
 function fromHash(){const [t,m]=location.hash.slice(1).split('/'),k=KEYS.find(k=>MK[k].hash===(m||t));
   return {t:TABS.includes(t)?t:k?'map':null,k}}
@@ -721,17 +749,14 @@ sug.addEventListener('click',e=>{const li=e.target.closest('.sg');if(li)favToggl
 $('qclr').addEventListener('click',()=>{q.value='';drawSug();q.focus()});
 document.addEventListener('pointerdown',e=>{if(!sug.hidden&&!e.target.closest('.srch'))closeSug()});
 
-// stock sheet: official pages, news, and the favourite star
+// stock sheet: two links (price page, news) and the favourite star
 let lastFocus=null,shS=null;
 function openSheet(s0,m=cur){
   lastFocus=document.activeElement;const id=m+':'+key(s0),s=BYID[id]||{...s0,m,id,t:isUS(m)?(s0.full||s0.n):s0.n};shS=s;
   const L=LOGOS[key(s)],us=isUS(m),tk=encodeURIComponent(String(s.n).toLowerCase());
-  const btns=us?[[`https://www.nasdaq.com/market-activity/stocks/${tk}`,'Nasdaq.com','시세·차트','p'],
-      [`https://www.nasdaq.com/market-activity/stocks/${tk}/news-headlines`,'Nasdaq 뉴스','종목 기사','s'],
-      ...(s.nosec?[]:[[`https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(s.n)}`,'SEC EDGAR','공시·실적 보고서','s']])]
-    :[[`https://kind.krx.co.kr/common/companysummary.do?method=searchCompanySummary&strIsurCd=${encodeURIComponent(s.code.slice(0,5))}`,'KRX KIND','기업개요·공시','p'],
-      [`https://m.stock.naver.com/domestic/stock/${encodeURIComponent(s.code)}/total`,'네이버 증권','시세·차트','s'],
-      [`https://m.stock.naver.com/domestic/stock/${encodeURIComponent(s.code)}/news`,'네이버 증권 뉴스','종목 기사','s']];
+  const nv=us?'':`https://m.stock.naver.com/domestic/stock/${encodeURIComponent(s.code)}`,nq=`https://www.nasdaq.com/market-activity/stocks/${tk}`;
+  const btns=us?[[nq,'Nasdaq.com','시세·차트','p'],[nq+'/news-headlines','Nasdaq 뉴스','종목 기사','s']]
+    :[[nv+'/total','네이버 증권','시세·차트','p'],[nv+'/news','네이버 증권 뉴스','종목 기사','s']];
   $('pan').innerHTML=`<div class="grab"></div>
 <div class="d-flex justify-content-between align-items-start gap-2"><span class="shl${L&&L.dk?' dk':''}">${L?`<img src="${L.u}" alt="">`:`<b>${ini(s.t||s.n)}</b>`}</span>
 <div class="shb"><button type="button" class="fbtn" id="shFav"></button><button type="button" class="x" id="shClose" aria-label="닫기"><i class="ti ti-x"></i></button></div></div>
@@ -763,13 +788,14 @@ const startPref=()=>{const v=ls.g('mb.start','brief');return TABS.includes(v)?v:
 const chip=(v,cur,lab,dis)=>`<button type="button" data-v="${v}" aria-pressed="${v===cur}"${dis?' disabled':''}>${lab||v}</button>`;
 function openSettings(){
   lastFocus=document.activeElement;shS=null;
-  const th=ls.g('mb.theme','auto'),st=startPref();
+  const th=ls.g('mb.theme','auto'),st=startPref(),sw=swPref();
   $('pan').innerHTML=`<div class="grab"></div><div class="d-flex justify-content-between align-items-center gap-2 mb-2"><h3 class="m-0" id="shName" style="font-size:22px;font-weight:800">설정</h3>
 <button type="button" class="x" id="shClose" aria-label="닫기"><i class="ti ti-x"></i></button></div>
 <div class="set">
 <section><h4>화면</h4><div class="grp">
  <div class="srow col"><b>테마</b><div class="chips c3" id="ths">${chip('auto',th,'자동')}${chip('light',th,'라이트')}${chip('dark',th,'다크')}</div></div>
  <div class="srow col"><b>시작 화면</b><div class="chips c3" id="sts">${chip('brief',st,'브리프')}${chip('map',st,'지도')}${chip('fav',st,'관심')}</div></div>
+ <div class="srow col"><span><b>옆으로 밀기</b><small>시장 변경은 지도와 시세 화면에서만 돼요</small></span><div class="chips c3" id="sws">${chip('menu',sw,'메뉴 이동')}${chip('market',sw,'시장 변경')}${chip('off',sw,'끄기')}</div></div>
 </div></section>
 </div>`;
   $('sheet').hidden=false;$('shClose').focus();
@@ -791,7 +817,8 @@ showAge();setInterval(showAge,60000);document.addEventListener('visibilitychange
 $('pan').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
   const grp=b.parentElement.id;
   if(grp==='ths'){const v=b.dataset.v;ls.s('mb.theme',v==='auto'?null:v);if(v==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v;openSettings()}
-  else if(grp==='sts'){ls.s('mb.start',b.dataset.v);openSettings()}});
+  else if(grp==='sts'){ls.s('mb.start',b.dataset.v);openSettings()}
+  else if(grp==='sws'){ls.s('mb.swipe',b.dataset.v);openSettings()}});
 
 {const h=fromHash();setMkt(h.k||(MK[ls.g('mb.market')]?ls.g('mb.market'):'KOSPI'));go(h.t||startPref())}
 }
