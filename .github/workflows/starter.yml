@@ -1,0 +1,24 @@
+# Starts the price-refresh chain when none is running: after a weekend, or if a run was lost.
+# GitHub starts these hours late or skips them, so there are many. Each one ends in seconds when the chain is alive,
+# and price-refresh itself decides whether there is anything to wait for.
+name: starter
+on:
+  schedule:
+    - cron: "13,33,53 * * * *"
+  workflow_dispatch:
+permissions:
+  actions: write
+concurrency: starter
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          alive=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/prices.yml/runs?per_page=20&branch=main" \
+            --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+          if [ "$alive" -gt 0 ]; then echo "the chain is running"; exit 0; fi
+          gh workflow run prices.yml --repo "$GITHUB_REPOSITORY" --ref main
+          sleep 20                # so the next starter sees it
