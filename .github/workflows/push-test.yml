@@ -1,16 +1,43 @@
-# Send one test notification to the subscribed phone(s). Actions → push-test → Run workflow. No API cost.
-name: push-test
-on: workflow_dispatch
+name: test-morning
+on: { push: { branches: [test-morning] } }
+permissions: { contents: write }
 jobs:
-  test:
+  t:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: { TZ: Asia/Seoul, PYTHONIOENCODING: utf-8 }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - run: pip install pywebpush==2.5.0
-      - run: python collect/push.py --test
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -q -r requirements.txt && sudo apt-get install -y -q faketime >/dev/null
+      - name: First refresh at 09:20, four data conditions
+        if: always()
+        run: |
+          mkdir -p out; cp site/index.html /tmp/index0.html; cp data/live.json /tmp/live0.json
+          for c in A B C D; do
+            cp /tmp/index0.html site/index.html; cp /tmp/live0.json data/live.json
+            echo "== case $c"; CASE=$c PYTHONPATH=$PWD/t faketime -f '@2026-12-22 09:20:30' python collect/run_daily.py --live; echo "exit $?"
+            cmp -s /tmp/index0.html site/index.html && echo "page unchanged" || { echo "page rebuilt"; cp site/index.html out/open-$c.html; }
+            jq -c '[.made,.live,.KOSPI.date,.KOSPI.n,.KOSDAQ.n,.NASDAQ.date,(.idx[0]|{v,c,o,h,l}),(.KOSPI.top[0]|{n,p,c,o})]' data/live.json || true
+            cp data/live.json out/live-$c.json
+          done 2>&1 | tee out/open.log
+          git checkout data site
+      - name: Collecting at 06:45 tomorrow, nothing changed
+        if: always()
+        run: faketime -f '@2026-12-23 06:45:00' python collect/brief_data.py out/native.json 2>&1 | tail -5 | tee out/native.log
+        working-directory: .
+      - name: Full morning brief at 06:45 tomorrow, stock list without market caps
+        if: always()
+        run: |
+          CASE=nocap PYTHONPATH=$PWD/t faketime -f '@2026-12-23 06:45:00' python collect/run_daily.py 2>&1 | tee out/brief.log; echo "exit ${PIPESTATUS[0]}" | tee -a out/brief.log
+          cp data/brief-2026-12-23.json data/notes-2026-12-23.json site/2026-12-23.html out/ || true
+          cmp site/index.html site/2026-12-23.html && echo "index = today's brief" | tee -a out/brief.log
+          # a holiday next day: same sessions, must skip and keep the page
+          rm -f /tmp/x; CASE=nocap PYTHONPATH=$PWD/t faketime -f '@2026-12-24 06:45:00' python collect/run_daily.py 2>&1 | tee out/holiday.log; ls data | tee -a out/holiday.log
         env:
-          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - if: always()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout data site || true; git add out; git commit -qm "test output"; git push
