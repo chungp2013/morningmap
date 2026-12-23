@@ -10,23 +10,14 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.12", cache: pip }
-      - run: pip install -q -r requirements.txt && sudo apt-get install -y -q faketime >/dev/null; mkdir -p out
+      - run: pip install -q -r requirements.txt && sudo apt-get install -y -q faketime >/dev/null; rm -rf out; mkdir -p out
       - name: Prices as they are now, and with the last US daily bars missing
         run: |
           set +e
           Q='[.made,.KOSPI.date,.NASDAQ.date,.NASDAQ.hourly,.NASDAQ.n,(.NASDAQ.top[0:3][]|[.n,.p,.c]),(.idx[]|[.k,.d,.v,.c,.o,.h,.l,.spark])]'
           python collect/brief_data.py out/now.json 2>&1 | tail -1 | tee out/now.log; jq -c "$Q" out/now.json | tee -a out/now.log
+          mv data/brief-2026-12-23.json /tmp/ ; python collect/brief_data.py out/nosaved.json 2>&1 | tail -1 | tee out/nosaved.log; jq -c "$Q" out/nosaved.json | tee -a out/nosaved.log; mv /tmp/brief-2026-12-23.json data/
           CASE=drop PYTHONPATH=$PWD/t python collect/brief_data.py out/drop.json 2>&1 | tail -1 | tee out/drop.log; jq -c "$Q" out/drop.json | tee -a out/drop.log
-      - name: Normal morning, no AI key (06:17, last night's US session is in)
-        if: always()
-        run: faketime -f '@2026-12-24 06:17:00' python collect/run_daily.py 2>&1 | tee out/normal.log; cp data/brief-2026-12-24.json out/normal.json
-      - name: Slowest morning, with AI (06:17 on Dec 25, the US session never arrives, three tries)
-        if: always()
-        run: |
-          faketime -f '@2026-12-25 06:17:00' python collect/run_daily.py 2>&1 | tee out/slow.log
-          cp data/notes-2026-12-25.json site/2026-12-25.html out/
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       - if: always()
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

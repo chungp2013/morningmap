@@ -8,7 +8,7 @@ Source choices, checked 2026-12-19 against published closes (Samsung 178,100 -0.
 - US stocks: yfinance daily bars; the latest daily bar can be empty the morning after, so it falls back
   to the last hourly bar of that session.
 """
-import sys, json, io, warnings, datetime as dt
+import sys, json, io, pathlib, warnings, datetime as dt
 warnings.filterwarnings("ignore")
 import requests, pandas as pd, FinanceDataReader as fdr, yfinance as yf
 
@@ -25,12 +25,26 @@ def hourly(sym):
         return {}
 
 
-def with_last_session(s, hr):
-    """Yahoo drops the newest daily bar of US indices for hours after the close, so the last session would go back a day.
-    Add the sessions that only the hourly bars have."""
+def saved():
+    """Official US closes from our own earlier pages: {session date: ({ticker: close}, {index: close})}. Yahoo sometimes
+    drops a whole past session, and these are exact where hourly bars are off by about 0.1%."""
+    res = {}
+    for f in sorted((pathlib.Path(__file__).resolve().parents[1] / "data").glob("brief-20*.json"))[-8:]:
+        try:
+            o = json.load(open(f, encoding="utf-8")); n = o["NASDAQ"]
+            if n.get("hourly"): continue
+            res[pd.Timestamp(n["date"])] = ({x["n"]: x["p"] for x in o["all"]["NASDAQ"]},
+                                            {i["k"]: i["v"] for i in o["idx"] if i["d"] == n["date"]})
+        except Exception: pass
+    return res
+
+
+def all_sessions(s, k, hr):
+    """Yahoo drops daily bars of US indices for hours: the newest one (the last session goes back a day) or the one
+    before (the change covers two days). Put back every recent session that the hourly bars or our own pages have."""
     s = s.copy()
     for d, b in hr.items():
-        if not len(s) or d > s.index[-1]: s.loc[d] = b["c"]
+        if d not in s.index: s.loc[d] = SAVED.get(d, ({}, {}))[1].get(k, b["c"])
     return s.sort_index()
 
 
@@ -41,9 +55,12 @@ def closes(tickers, ref_index):
     ref = yf.download(ref_index, period="10d", progress=False)["Close"].dropna()
     ref = ref.iloc[:, 0] if isinstance(ref, pd.DataFrame) else ref
     ref_hr = hourly(ref_index)
-    ref = with_last_session(ref, ref_hr)
+    ref = all_sessions(ref, ref_index, ref_hr)
     d_last, d_prev = ref.index[-1], ref.index[-2]
     last, prev = (day.loc[d].copy() if d in day.index else pd.Series(dtype=float) for d in (d_last, d_prev))
+    for d, x in ((d_last, last), (d_prev, prev)):
+        for t, p in SAVED.get(d, ({}, {}))[0].items():
+            if t in tickers and pd.isna(x.get(t)): x[t] = p
     missing = [t for t in tickers if pd.isna(last.get(t))]
     no_prev = [t for t in tickers if pd.isna(prev.get(t))]
     if missing or no_prev:                        # daily bar not filled yet -> last hourly bar
@@ -131,6 +148,7 @@ def descriptions():
     raise RuntimeError("no KRX description list in the last 15 days")
 
 
+SAVED = saved()
 Y1 = pd.Timestamp(dt.date.today()) - pd.DateOffset(years=1)
 out = {"made": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
 
@@ -204,7 +222,7 @@ IX = {"^IXIC": "나스닥", "^GSPC": "S&P 500", "^SOX": "필라델피아 반도�
 ix = yf.download(list(IX), period="10d", progress=False)["Close"]
 for k, lab in IX.items():
     s = ix[k].dropna()
-    if k.startswith("^") and s.index[-1] < d_last: s = with_last_session(s, ixic_hr if k == "^IXIC" else hourly(k))
+    if k.startswith("^"): s = all_sessions(s, k, ixic_hr if k == "^IXIC" else hourly(k))
     s = s.tail(6)
     out["idx"].append({"k": k, "n": lab, "v": round(float(s.iloc[-1]), 2),
                        "c": round(float((s.iloc[-1] / s.iloc[-2] - 1) * 100), 2),
