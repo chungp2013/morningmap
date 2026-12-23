@@ -8,28 +8,69 @@ Source choices, checked 2026-12-19 against published closes (Samsung 178,100 -0.
 - US stocks: yfinance daily bars; the latest daily bar can be empty the morning after, so it falls back
   to the last hourly bar of that session.
 """
-import sys, json, io, warnings, datetime as dt
+import sys, json, io, pathlib, warnings, datetime as dt
 warnings.filterwarnings("ignore")
 import requests, pandas as pd, FinanceDataReader as fdr, yfinance as yf
 
 
+def hourly(sym):
+    """Per session of a US index, from hourly bars: open, high, low and last close. {date: {o,h,l,c}}"""
+    try:
+        h = yf.download(sym, period="5d", interval="1h", progress=False)
+        if isinstance(h.columns, pd.MultiIndex): h.columns = h.columns.get_level_values(0)
+        h = h.dropna(subset=["Close"])
+        return {pd.Timestamp(d): {"o": float(g["Open"].iloc[0]), "h": float(g["High"].max()), "l": float(g["Low"].min()),
+                                  "c": float(g["Close"].iloc[-1])} for d, g in h.groupby(h.index.date)}
+    except Exception:
+        return {}
+
+
+def saved():
+    """Official US closes from our own earlier pages: {session date: ({ticker: close}, {index: close})}. Yahoo sometimes
+    drops a whole past session, and these are exact where hourly bars are off by about 0.1%."""
+    res = {}
+    for f in sorted((pathlib.Path(__file__).resolve().parents[1] / "data").glob("brief-20*.json"))[-8:]:
+        try:
+            o = json.load(open(f, encoding="utf-8")); n = o["NASDAQ"]
+            if n.get("hourly"): continue
+            res[pd.Timestamp(n["date"])] = ({x["n"]: x["p"] for x in o["all"]["NASDAQ"]},
+                                            {i["k"]: i["v"] for i in o["idx"] if i["d"] == n["date"]})
+        except Exception: pass
+    return res
+
+
+def all_sessions(s, k, hr):
+    """Yahoo drops daily bars of US indices for hours: the newest one (the last session goes back a day) or the one
+    before (the change covers two days). Put back every recent session that the hourly bars or our own pages have."""
+    s = s.copy()
+    for d, b in hr.items():
+        if d not in s.index: s.loc[d] = SAVED.get(d, ({}, {}))[1].get(k, b["c"])
+    return s.sort_index()
+
+
 def closes(tickers, ref_index):
-    """Return (date, last close Series, previous close Series) for the session of ref_index's last bar."""
+    """Return (date, last close Series, previous close Series, tickers filled from hourly bars, hourly sessions of the
+    index) for the last session of ref_index."""
     day = yf.download(tickers, period="10d", progress=False)["Close"]
     ref = yf.download(ref_index, period="10d", progress=False)["Close"].dropna()
     ref = ref.iloc[:, 0] if isinstance(ref, pd.DataFrame) else ref
+    ref_hr = hourly(ref_index)
+    ref = all_sessions(ref, ref_index, ref_hr)
     d_last, d_prev = ref.index[-1], ref.index[-2]
-    last = day.loc[d_last] if d_last in day.index else pd.Series(dtype=float)
-    prev = day.loc[d_prev]
+    last, prev = (day.loc[d].copy() if d in day.index else pd.Series(dtype=float) for d in (d_last, d_prev))
+    for d, x in ((d_last, last), (d_prev, prev)):
+        for t, p in SAVED.get(d, ({}, {}))[0].items():
+            if t in tickers and pd.isna(x.get(t)): x[t] = p
     missing = [t for t in tickers if pd.isna(last.get(t))]
-    if missing:                                   # daily bar not filled yet -> last hourly bar
-        hr = yf.download(missing, period="5d", interval="1h", progress=False)["Close"]
-        hr = hr[hr.index.date == d_last.date()]   # hourly index is in exchange time
-        last = last.copy()
-        for t in missing:
-            s = hr[t].dropna() if t in hr else pd.Series(dtype=float)
-            if len(s): last[t] = s.iloc[-1]
-    return d_last, last, prev, missing
+    no_prev = [t for t in tickers if pd.isna(prev.get(t))]
+    if missing or no_prev:                        # daily bar not filled yet -> last hourly bar
+        hr = yf.download(sorted({*missing, *no_prev}), period="5d", interval="1h", progress=False)["Close"]
+        for want, d, out_s in ((missing, d_last, last), (no_prev, d_prev, prev)):
+            h = hr[hr.index.date == d.date()]     # hourly index is in exchange time or UTC: same date for US hours
+            for t in want:
+                x = h[t].dropna() if t in h else pd.Series(dtype=float)
+                if len(x): out_s[t] = x.iloc[-1]
+    return d_last, last, prev, missing, ref_hr
 
 
 def ranges(tickers, d_last):
@@ -107,6 +148,7 @@ def descriptions():
     raise RuntimeError("no KRX description list in the last 15 days")
 
 
+SAVED = saved()
 Y1 = pd.Timestamp(dt.date.today()) - pd.DateOffset(years=1)
 out = {"made": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
 
@@ -151,7 +193,7 @@ tick = [t.replace(".", "-") for t in tbl["Ticker"].tolist()]
 names = dict(zip(tick, tbl["Company"]))
 seccol = next((c for c in tbl.columns if c.startswith("ICB Industry")), None)
 secs = dict(zip(tick, tbl[seccol])) if seccol else {}
-d_last, last, prev, hourly = closes(tick, "^IXIC")
+d_last, last, prev, from_hourly, ixic_hr = closes(tick, "^IXIC")
 rows = []
 for t in tick:
     if pd.isna(last.get(t)) or pd.isna(prev.get(t)): continue
@@ -167,7 +209,7 @@ out["all"]["NASDAQ"] = rows
 by = sorted(rows, key=lambda r: -r["c"])
 out["NASDAQ"] = {"date": str(d_last.date()), "top": rows[:20], "up": by[:5], "dn": by[-5:][::-1],
                  "adv": sum(r["c"] > 0 for r in rows), "dec": sum(r["c"] < 0 for r in rows), "n": len(rows),
-                 "hourly": len(hourly)}  # >0: some closes are the last hourly bar, not the official close
+                 "hourly": len(from_hourly)}  # >0: some closes are the last hourly bar, not the official close
 
 # --- indices & macro (6 closes for sparklines). Korean indices from FDR (yfinance lags them).
 out["idx"] = []
@@ -179,11 +221,13 @@ IX = {"^IXIC": "나스닥", "^GSPC": "S&P 500", "^SOX": "필라델피아 반도�
       "^TNX": "미 10년물"}  # WTI dropped 2026-12-20: not core to these markets, and CL=F rolls contracts
 ix = yf.download(list(IX), period="10d", progress=False)["Close"]
 for k, lab in IX.items():
-    s = ix[k].dropna().tail(6)
+    s = ix[k].dropna()
+    if k.startswith("^"): s = all_sessions(s, k, ixic_hr if k == "^IXIC" else hourly(k))
+    s = s.tail(6)
     out["idx"].append({"k": k, "n": lab, "v": round(float(s.iloc[-1]), 2),
                        "c": round(float((s.iloc[-1] / s.iloc[-2] - 1) * 100), 2),
                        "d": str(s.index[-1].date()), "spark": [round(float(x), 2) for x in s], "sd": [str(d.date()) for d in s.index]})
-r = ranges(["^IXIC"], pd.Timestamp(out["NASDAQ"]["date"])).get("^IXIC")
+r = ranges(["^IXIC"], d_last).get("^IXIC") or {k: v for k, v in ixic_hr.get(d_last, {}).items() if k != "c"}
 if r: next(i for i in out["idx"] if i["k"] == "^IXIC").update({k: round(v, 2) for k, v in r.items()})
 json.dump(out, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print("ok", {k: (out[k]["date"], out[k]["top"][0]["n"], out[k]["top"][0]["p"], out[k]["top"][0]["c"])

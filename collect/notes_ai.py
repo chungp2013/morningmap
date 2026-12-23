@@ -140,7 +140,8 @@ def with_ai(data):
     if not key:                       # on this PC: the key saved once by key_window.py
         import keystore
         key = keystore.load()
-    client = anthropic.Anthropic(timeout=600, max_retries=3, **({"api_key": key} if key else {}))
+    client = anthropic.Anthropic(timeout=120, max_retries=1,   # the page must be out by 06:30
+                                 **({"api_key": key} if key else {}))
     use, d0 = Usage(), today()
     dg = digest(data)
 

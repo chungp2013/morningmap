@@ -17,7 +17,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 COL, DATA, SITE = ROOT / "collect", ROOT / "data", ROOT / "site"
 PY = sys.executable
 ENV = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-TRIES, WAIT = 3, 300          # collector attempts, seconds between them (yfinance hiccups, NASDAQ daily bar late)
+TRIES, WAIT = 3, 210          # collector attempts, seconds between them (yfinance hiccups, NASDAQ daily bar late).
+                              # Started at 06:16, three tries still publish before 06:30
 
 
 def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
@@ -42,6 +43,12 @@ def check(d, today):
     return bad
 
 
+def us_late(d, today):
+    """True when last night's US session is not in the data yet (or it was a US holiday: then the last try goes out)."""
+    night = today - dt.timedelta(days=1)
+    return night.weekday() < 5 and d["NASDAQ"]["date"] < str(night)
+
+
 def same_sessions(d, today):
     """True when an earlier brief already covers these exact KRX and NASDAQ sessions."""
     prev = sorted(p for p in DATA.glob("brief-*.json") if p.stem[6:] < str(today) and "." not in p.stem[6:])
@@ -64,8 +71,10 @@ def main():
             d = json.load(open(bp, encoding="utf-8"))
             bad = check(d, today)
             late = d["NASDAQ"].get("hourly", 0)
-            if not bad and (not late or n == TRIES): break
-            log(f"try {n}: " + ("; ".join(bad) if bad else f"{late} NASDAQ closes not final yet"))
+            old = us_late(d, today)
+            if not bad and (not (late or old) or n == TRIES): break
+            log(f"try {n}: " + ("; ".join(bad) if bad else f"US data is from {d['NASDAQ']['date']}" if old
+                                else f"{late} NASDAQ closes not final yet"))
         else:
             bad = ["collector failed: " + (r.stderr or r.stdout).strip().splitlines()[-1][:300]]
             log(f"try {n}: {bad[0]}")
