@@ -1,16 +1,33 @@
-# Send one test notification to the subscribed phone(s). Actions → push-test → Run workflow. No API cost.
-name: push-test
-on: workflow_dispatch
+name: test-0630
+on: { push: { branches: [test-0630] } }
+permissions: { contents: write }
 jobs:
-  test:
+  t:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: { TZ: Asia/Seoul, PYTHONIOENCODING: utf-8 }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - run: pip install pywebpush==2.5.0
-      - run: python collect/push.py --test
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -q -r requirements.txt && sudo apt-get install -y -q faketime >/dev/null; mkdir -p out
+      - name: Prices as they are now, and with the last US daily bars missing
+        run: |
+          set +e
+          Q='[.made,.KOSPI.date,.NASDAQ.date,.NASDAQ.hourly,.NASDAQ.n,(.NASDAQ.top[0:3][]|[.n,.p,.c]),(.idx[]|[.k,.d,.v,.c,.o,.h,.l,.spark])]'
+          python collect/brief_data.py out/now.json 2>&1 | tail -1 | tee out/now.log; jq -c "$Q" out/now.json | tee -a out/now.log
+          CASE=drop PYTHONPATH=$PWD/t python collect/brief_data.py out/drop.json 2>&1 | tail -1 | tee out/drop.log; jq -c "$Q" out/drop.json | tee -a out/drop.log
+      - name: Normal morning, no AI key (06:17, last night's US session is in)
+        if: always()
+        run: faketime -f '@2026-12-24 06:17:00' python collect/run_daily.py 2>&1 | tee out/normal.log; cp data/brief-2026-12-24.json out/normal.json
+      - name: Slowest morning, with AI (06:17 on Dec 25, the US session never arrives, three tries)
+        if: always()
+        run: |
+          faketime -f '@2026-12-25 06:17:00' python collect/run_daily.py 2>&1 | tee out/slow.log
+          cp data/notes-2026-12-25.json site/2026-12-25.html out/
         env:
-          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - if: always()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add out; git commit -qm "test output"; git push

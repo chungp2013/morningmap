@@ -1,5 +1,5 @@
 # 모닝맵 morning brief: collect, write, save it in the repo, publish site/ to GitHub Pages. No phone notification.
-# Started at 06:40 KST Tue-Sat (after the Mon-Fri NASDAQ sessions) by prices.yml, not by GitHub's timer, which runs
+# Started at 06:16 KST Tue-Sat (after the Mon-Fri NASDAQ sessions) by prices.yml, not by GitHub's timer, which runs
 # hours late. Prices in KRX hours are refreshed by prices.yml; the "live" box here does one refresh by hand.
 # Pages (https://<user>.github.io/morningmap/). Pages source must be "GitHub Actions".
 name: morning-brief
@@ -58,4 +58,10 @@ jobs:
         with:
           path: site
       - id: deploy
+        continue-on-error: true   # GitHub sometimes can't find the page it was just given
+        uses: actions/deploy-pages@v4
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 20
+      - if: steps.deploy.outcome == 'failure'
+        name: Publish, second try
         uses: actions/deploy-pages@v4

@@ -1,6 +1,6 @@
 # 모닝맵, all automatic starts. Nothing to set up on GitHub.
 # One chain of runs: each run does what is due, waits, then starts the next run (GitHub's own timer runs hours late).
-#   06:40 KST Tue-Sat: starts the morning brief (morning.yml). 09:20-16:25 KST Mon-Fri: new prices every ~27 min.
+#   06:16 KST Tue-Sat: starts the morning brief (morning.yml), on the site by 06:30. 09:20-16:25 KST Mon-Fri: new prices every ~27 min.
 #   Overnight it waits for the next morning. It ends by itself over a weekend; starter.yml begins it again.
 # The clock is in collect/next_run.py.   Stop: Actions > disable price-refresh and starter
 name: price-refresh
