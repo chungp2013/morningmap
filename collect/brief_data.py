@@ -120,6 +120,20 @@ def fresh(df, ysym):
         return df
 
 
+def krx_index(ix, ysym, start):
+    """Daily rows of a KRX index. fdr's KRX cache is sometimes empty for one index (KOSDAQ, 28 Dec 2026, 08:43): then Yahoo's rows."""
+    try: df = fdr.DataReader(ix, start)
+    except Exception: df = pd.DataFrame()
+    if len(df) < 2:
+        y = yf.download(ysym, start=start, progress=False, auto_adjust=False)
+        if isinstance(y.columns, pd.MultiIndex): y.columns = y.columns.get_level_values(0)
+        y = y.dropna(subset=["Close"])
+        if len(y) < 2: return pd.DataFrame()
+        df = y.loc[(y["High"] > y["Low"]) | (y.index == y.index[-1]), ["Open", "High", "Low", "Close"]]    # flat row: a day off
+        print(f"{ix}: the KRX cache is empty, using Yahoo's days", file=sys.stderr)
+    return fresh(df, ysym)
+
+
 def seoul_dollar(days):
     """Won per dollar at Seoul's 15:30 close on these days (today, before the close: the newest rate). Yahoo's own daily
     row is the rate of about 9 am in Seoul, and its newest one the rate of this moment."""
@@ -168,7 +182,24 @@ def descriptions():
     raise RuntimeError("no KRX description list in the last 15 days")
 
 
-SAVED = saved()
+def krx_closes():
+    """Our last page after a KRX close (15:50 or later): exact closes of all companies. {} when there is none.
+    Early in the morning Yahoo can have no prices for a whole market (KOSDAQ, 25 Dec 2026, until past 06:31)."""
+    try:
+        o = json.load(open(pathlib.Path(__file__).resolve().parents[1] / "data" / "live.json", encoding="utf-8"))
+        return o if o["KOSPI"]["date"] == o["KOSDAQ"]["date"] and o["made"] >= o["KOSPI"]["date"] + " 15:50" else {}
+    except Exception: return {}
+
+
+def from_saved(m):
+    """One market's part of the page, taken over from krx_closes()."""
+    i = next(i for i in KRX["idx"] if i["k"] == m)
+    out.setdefault("all", {})[m] = KRX["all"][m]
+    out[m] = {**KRX[m], "sd": i["sd"], "rng": {k: i[k] for k in ("o", "h", "l", "h52", "l52") if i.get(k) is not None}}
+    print(f"{m}: Yahoo has too few prices, using our own closes of {KRX[m]['date']}", file=sys.stderr)
+
+
+SAVED, KRX = saved(), krx_closes()
 NO_PRICE, LEFT_OUT = [], []    # companies without a price, or with an impossible change: no number is better than a wrong one
 Y1 = pd.Timestamp(dt.date.today()) - pd.DateOffset(years=1)
 out = {"made": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
@@ -179,8 +210,10 @@ for m, suf, ix, ysym in [("KOSPI", ".KS", "KS11", "^KS11"), ("KOSDAQ", ".KQ", "K
     lst = listing(m)
     tick = [c + suf for c in lst["Code"]]
     # session date comes from the official index
-    idx = fresh(fdr.DataReader(ix, (dt.date.today() - dt.timedelta(days=14)).isoformat()), ysym)
+    idx = krx_index(ix, ysym, (dt.date.today() - dt.timedelta(days=14)).isoformat())
+    if len(idx) < 2 and KRX: from_saved(m); continue
     d_last, d_prev = idx.index[-1], idx.index[-2]
+    if KRX and KRX[m]["date"] > str(d_last.date()): from_saved(m); continue      # Yahoo went back a day
     day = yf.download(tick, period="10d", progress=False, auto_adjust=False)["Close"]   # real closes, dividends not taken off
     gone = [t for t in tick if any(d not in day.index or pd.isna(day.loc[d].get(t)) for d in (d_last, d_prev))]
     if 0 < len(gone) < len(tick):                 # some prices missing: ask for them once more
@@ -197,11 +230,14 @@ for m, suf, ix, ysym in [("KOSPI", ".KS", "KS11", "^KS11"), ("KOSDAQ", ".KQ", "K
         ind = desc["Industry"].get(r.Code) if r.Code in desc.index else None
         rows.append({"n": r.Name, "code": r.Code, "p": int(round(p)), "c": round((p / q - 1) * 100, 2),
                      "cap": round(r.Stocks * p / 1e12, 1), "sec": ind if isinstance(ind, str) else ""})
+    if len(rows) < 150 and KRX and KRX[m]["date"] == str(d_last.date()) and len(KRX["all"][m]) > len(rows):
+        mine = set(lst["Name"]); NO_PRICE[:] = [n for n in NO_PRICE if n not in mine]
+        from_saved(m); continue
     if not rows: raise RuntimeError(f"{m}: Yahoo returned no prices for {d_last.date()}")
     rows.sort(key=lambda x: -x["cap"])
     rg = ranges([x["code"] + suf for x in rows], d_last)  # all 200: favourites get ranges too
     for x in rows: put(x, rg.get(x["code"] + suf), 0)
-    y = fresh(fdr.DataReader(ix, (d_last - pd.Timedelta(days=370)).date().isoformat()), ysym)
+    y = krx_index(ix, ysym, (d_last - pd.Timedelta(days=370)).date().isoformat())
     y = y[(y.index <= d_last) & (y.index > Y1)]
     ixr = {"o": float(y["Open"].iloc[-1]), "h": float(y["High"].iloc[-1]), "l": float(y["Low"].iloc[-1]),
            "h52": float(y["High"].max()), "l52": float(y["Low"].min())}
