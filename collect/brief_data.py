@@ -120,6 +120,19 @@ def fresh(df, ysym):
         return df
 
 
+def krx_index(ix, ysym, start):
+    """Daily rows of a KRX index. fdr's KRX cache is sometimes empty for one index (KOSDAQ, 28 Dec 2026, 08:43): then Yahoo's rows."""
+    try: df = fdr.DataReader(ix, start)
+    except Exception: df = pd.DataFrame()
+    if len(df) < 2:
+        y = yf.download(ysym, start=start, progress=False, auto_adjust=False)
+        if isinstance(y.columns, pd.MultiIndex): y.columns = y.columns.get_level_values(0)
+        y = y.dropna(subset=["Close"])
+        df = y.loc[(y["High"] > y["Low"]) | (y.index == y.index[-1]), ["Open", "High", "Low", "Close"]]    # flat row: a day off
+        print(f"{ix}: the KRX cache is empty, using Yahoo's days", file=sys.stderr)
+    return fresh(df, ysym)
+
+
 def seoul_dollar(days):
     """Won per dollar at Seoul's 15:30 close on these days (today, before the close: the newest rate). Yahoo's own daily
     row is the rate of about 9 am in Seoul, and its newest one the rate of this moment."""
@@ -196,7 +209,8 @@ for m, suf, ix, ysym in [("KOSPI", ".KS", "KS11", "^KS11"), ("KOSDAQ", ".KQ", "K
     lst = listing(m)
     tick = [c + suf for c in lst["Code"]]
     # session date comes from the official index
-    idx = fresh(fdr.DataReader(ix, (dt.date.today() - dt.timedelta(days=14)).isoformat()), ysym)
+    idx = krx_index(ix, ysym, (dt.date.today() - dt.timedelta(days=14)).isoformat())
+    if len(idx) < 2 and KRX: from_saved(m); continue
     d_last, d_prev = idx.index[-1], idx.index[-2]
     if KRX and KRX[m]["date"] > str(d_last.date()): from_saved(m); continue      # Yahoo went back a day
     day = yf.download(tick, period="10d", progress=False, auto_adjust=False)["Close"]   # real closes, dividends not taken off
@@ -222,7 +236,7 @@ for m, suf, ix, ysym in [("KOSPI", ".KS", "KS11", "^KS11"), ("KOSDAQ", ".KQ", "K
     rows.sort(key=lambda x: -x["cap"])
     rg = ranges([x["code"] + suf for x in rows], d_last)  # all 200: favourites get ranges too
     for x in rows: put(x, rg.get(x["code"] + suf), 0)
-    y = fresh(fdr.DataReader(ix, (d_last - pd.Timedelta(days=370)).date().isoformat()), ysym)
+    y = krx_index(ix, ysym, (d_last - pd.Timedelta(days=370)).date().isoformat())
     y = y[(y.index <= d_last) & (y.index > Y1)]
     ixr = {"o": float(y["Open"].iloc[-1]), "h": float(y["High"].iloc[-1]), "l": float(y["Low"].iloc[-1]),
            "h52": float(y["High"].max()), "l52": float(y["Low"].min())}

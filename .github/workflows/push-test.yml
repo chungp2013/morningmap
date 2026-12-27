@@ -1,22 +1,31 @@
 name: test-0630
 on: { push: { branches: [test-0630] } }
+permissions: { contents: write }
 jobs:
   t:
+    strategy: { fail-fast: false, matrix: { c: [kq, nofdr, noindex, none, live] } }
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     env: { TZ: Asia/Seoul, PYTHONIOENCODING: utf-8 }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.12", cache: pip }
-      - run: pip install -q -r requirements.txt
-      - run: |
-          python collect/brief_data.py /tmp/now.json 2>&1 | grep -v -i warn | tail -25
+      - run: pip install -q -r requirements.txt && sudo apt-get install -y -q faketime >/dev/null
+      - name: Friday's brief again at 06:17 (no AI key), or a price refresh now
+        env: { C: "${{ matrix.c }}" }
+        run: |
+          set +e
+          cp data/brief-2026-12-25.json /tmp/real.json; [ "$C" = none ] || [ "$C" = live ] || export CASE=$C
+          if [ "$C" = live ]; then python collect/brief_data.py /tmp/y.json 2>&1 | grep -E "KRX cache|using our|^ok"; PYTHONPATH=$PWD/t python collect/run_daily.py --live; echo "exit $?"; jq -c '[.made,.live,.KOSPI.date,.KOSPI.n,.KOSDAQ.n,.NASDAQ.date,(.idx[]|[.k,.d,.v,.c])]' data/live.json; exit 0; fi
+          date > /dev/null; PYTHONPATH=$PWD/t faketime -f '@2026-12-25 06:17:00' python collect/run_daily.py; echo "exit $?"
+          PYTHONPATH=$PWD/t faketime -f '@2026-12-25 06:17:00' python collect/brief_data.py /tmp/x.json 2>&1 | grep -E "using our own|^ok|Error"
           python - <<'P'
-          import yfinance as yf, FinanceDataReader as fdr
-          for y,f in (("^KS11","KS11"),("^KQ11","KQ11")):
-              a=yf.download(y,period="5d",progress=False,auto_adjust=False); print(a.index.dtype, a.to_string())
-              for st in ("2026-12-14","2025-12-23"):
-                  b=fdr.DataReader(f,st); print(f,st,len(b),b.index.dtype, b.tail(3).to_string())
-          t=yf.download(["005930.KS","196170.KQ","247540.KQ"],period="10d",progress=False,auto_adjust=False)["Close"]; print(t.index.dtype,t.to_string())
+          import json
+          a,b=json.load(open("/tmp/real.json")),json.load(open("data/brief-2026-12-25.json"))
+          for m in ("KOSPI","KOSDAQ","NASDAQ"):
+              A={x.get("code",x["n"]):(x["p"],x["c"]) for x in a["all"][m]}; B={x.get("code",x["n"]):(x["p"],x["c"]) for x in b["all"][m]}
+              print(m,a[m]["date"],b[m]["date"],"companies",len(A),len(B),"different",sum(A[k]!=B[k] for k in A if k in B),"adv/dec",(a[m]["adv"],a[m]["dec"]),(b[m]["adv"],b[m]["dec"]))
+          print("index", [(x["k"],x["v"],x["c"],x.get("h")) for x in b["idx"]] == [(x["k"],x["v"],x["c"],x.get("h")) for x in a["idx"]], [(x["k"],x["v"],x["c"]) for x in b["idx"]])
           P
+          grep -c "" site/2026-12-25.html

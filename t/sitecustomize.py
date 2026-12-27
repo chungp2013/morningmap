@@ -13,3 +13,8 @@ if CASE:
         return d[d.index != GONE] if stocks or index else d
     yf.download = dl
     if CASE == "back": fdr.DataReader = lambda *a, **k: (lambda d: d[d.index != GONE])(dr0(*a, **k))
+
+    if CASE == "nofdr": yf.download, fdr.DataReader = real, lambda *a, **k: pd.DataFrame()
+    if CASE == "noindex":
+        fdr.DataReader = lambda *a, **k: pd.DataFrame()
+        yf.download = lambda t, *a, **k: pd.DataFrame({c: [] for c in ("Open", "High", "Low", "Close")}) if t in ("^KS11", "^KQ11") else real(t, *a, **k)
