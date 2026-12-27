@@ -32,6 +32,8 @@ def message(today):
     kr = dt.date.fromisoformat(d["KOSPI"]["date"])
     idx = {i["k"]: i for i in d["idx"]}
     moves = " · ".join(f"{lab} {sgn(idx[k]['c'])}" for k, lab in MK if k in idx)
+    us = dt.date.fromisoformat(d["NASDAQ"]["date"])
+    if us != kr: moves = moves.replace("나스닥 ", f"나스닥({us.month}/{us.day}) ")      # another day than the title's
     return {"title": f"한눈증시 · {kr.month}/{kr.day} ({WD[kr.weekday()]}) 마감",
             "body": f"{n['headline']}\n{moves}", "url": URL}
 

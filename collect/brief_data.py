@@ -51,7 +51,7 @@ def all_sessions(s, k, hr):
 def closes(tickers, ref_index):
     """Return (date, last close Series, previous close Series, tickers filled from hourly bars, hourly sessions of the
     index) for the last session of ref_index."""
-    day = yf.download(tickers, period="10d", progress=False)["Close"]
+    day = yf.download(tickers, period="10d", progress=False, auto_adjust=False)["Close"]   # real closes, dividends not taken off
     ref = yf.download(ref_index, period="10d", progress=False)["Close"].dropna()
     ref = ref.iloc[:, 0] if isinstance(ref, pd.DataFrame) else ref
     ref_hr = hourly(ref_index)
@@ -64,13 +64,22 @@ def closes(tickers, ref_index):
     missing = [t for t in tickers if pd.isna(last.get(t))]
     no_prev = [t for t in tickers if pd.isna(prev.get(t))]
     if missing or no_prev:                        # daily bar not filled yet -> last hourly bar
-        hr = yf.download(sorted({*missing, *no_prev}), period="5d", interval="1h", progress=False)["Close"]
+        hr = yf.download(sorted({*missing, *no_prev}), period="5d", interval="1h", progress=False, auto_adjust=False)["Close"]
         for want, d, out_s in ((missing, d_last, last), (no_prev, d_prev, prev)):
             h = hr[hr.index.date == d.date()]     # hourly index is in exchange time or UTC: same date for US hours
             for t in want:
                 x = h[t].dropna() if t in h else pd.Series(dtype=float)
                 if len(x): out_s[t] = x.iloc[-1]
     return d_last, last, prev, missing, ref_hr
+
+
+def last_caps():
+    """US market values ($B) of our newest earlier brief, for a company whose share count Yahoo does not give right now."""
+    me = pathlib.Path(sys.argv[1]).resolve()
+    for f in sorted((p for p in me.parent.glob("brief-20*.json") if p.resolve() != me and "." not in p.stem), reverse=True):
+        rows = json.load(open(f, encoding="utf-8")).get("all", {}).get("NASDAQ")
+        if rows: return {s["n"]: s["cap"] for s in rows if s["cap"]}
+    return {}
 
 
 def ranges(tickers, d_last):
@@ -95,20 +104,31 @@ def put(row, r, nd):
 
 def fresh(df, ysym):
     """The KRX index cache behind fdr updates only ~2x a day (about 12:55 and evening), so its last row can be
-    yesterday or a midday snapshot. Yahoo's daily bar matches KRX and moves during the session: use it for the
-    latest day (replace the same date, or add a newer one)."""
+    yesterday or a midday snapshot, and a day whose evening update was missed stays a midday snapshot (24 Dec 2026).
+    Yahoo's daily bar matches KRX and moves during the session: use it for every day it has, not only the latest."""
     try:
         y = yf.download(ysym, period="5d", progress=False, auto_adjust=False)
         if isinstance(y.columns, pd.MultiIndex): y.columns = y.columns.get_level_values(0)
         y = y.dropna(subset=["Close"])
-        if not len(y): return df
-        d, r = y.index[-1], y.iloc[-1]
-        if len(df) and d < df.index[-1]: return df
-        df = df.copy()
-        for c in ("Open", "High", "Low", "Close"): df.loc[d, c] = float(r[c])
+        df, days, newest = df.copy(), set(df.index), df.index[-1]
+        for d, r in y.iterrows():
+            if d < newest and d not in days and not r["High"] > r["Low"]: continue    # a flat row for a day off, no session
+            for c in ("Open", "High", "Low", "Close"):
+                if r[c] == r[c]: df.loc[d, c] = float(r[c])        # NaN: not in yet
         return df.sort_index()
     except Exception:
         return df
+
+
+def seoul_dollar(days):
+    """Won per dollar at Seoul's 15:30 close on these days (today, before the close: the newest rate). Yahoo's own daily
+    row is the rate of about 9 am in Seoul, and its newest one the rate of this moment."""
+    try:
+        q = yf.download("KRW=X", period="1mo", interval="15m", progress=False)["Close"]["KRW=X"].dropna().tz_convert("Asia/Seoul")
+        q = {d: q[(q.index >= pd.Timestamp(d, tz="Asia/Seoul")) & (q.index <= pd.Timestamp(f"{d} 15:15", tz="Asia/Seoul"))] for d in days}
+        return pd.Series({pd.Timestamp(d): float(x.iloc[-1]) for d, x in q.items() if len(x)}, dtype=float)   # the bar of 15:15 ends at 15:30
+    except Exception:
+        return pd.Series(dtype=float)
 
 
 CACHE = "https://raw.githubusercontent.com/FinanceData/fdr_krx_data_cache/refs/heads/master/data/listing"
@@ -149,6 +169,7 @@ def descriptions():
 
 
 SAVED = saved()
+NO_PRICE, LEFT_OUT = [], []    # companies without a price, or with an impossible change: no number is better than a wrong one
 Y1 = pd.Timestamp(dt.date.today()) - pd.DateOffset(years=1)
 out = {"made": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
 
@@ -160,13 +181,19 @@ for m, suf, ix, ysym in [("KOSPI", ".KS", "KS11", "^KS11"), ("KOSDAQ", ".KQ", "K
     # session date comes from the official index
     idx = fresh(fdr.DataReader(ix, (dt.date.today() - dt.timedelta(days=14)).isoformat()), ysym)
     d_last, d_prev = idx.index[-1], idx.index[-2]
-    day = yf.download(tick, period="10d", progress=False)["Close"]
+    day = yf.download(tick, period="10d", progress=False, auto_adjust=False)["Close"]   # real closes, dividends not taken off
+    gone = [t for t in tick if any(d not in day.index or pd.isna(day.loc[d].get(t)) for d in (d_last, d_prev))]
+    if 0 < len(gone) < len(tick):                 # some prices missing: ask for them once more
+        try: day = day.combine_first(yf.download(gone, period="10d", progress=False, auto_adjust=False)["Close"])
+        except Exception: pass
     rows = []
     for r in lst.itertuples():
         t = r.Code + suf
         try: p, q = float(day.loc[d_last, t]), float(day.loc[d_prev, t])
-        except Exception: continue
-        if pd.isna(p) or pd.isna(q): continue
+        except Exception: p = q = float("nan")
+        if pd.isna(p) or pd.isna(q): NO_PRICE.append(r.Name); continue
+        if abs(p / q - 1) > .305:                 # KRX's daily limit is 30%: a split Yahoo has not worked in yet
+            LEFT_OUT.append([r.Name, round((p / q - 1) * 100, 2)]); continue
         ind = desc["Industry"].get(r.Code) if r.Code in desc.index else None
         rows.append({"n": r.Name, "code": r.Code, "p": int(round(p)), "c": round((p / q - 1) * 100, 2),
                      "cap": round(r.Stocks * p / 1e12, 1), "sec": ind if isinstance(ind, str) else ""})
@@ -196,9 +223,12 @@ secs = dict(zip(tick, tbl[seccol])) if seccol else {}
 d_last, last, prev, from_hourly, ixic_hr = closes(tick, "^IXIC")
 rows = []
 for t in tick:
-    if pd.isna(last.get(t)) or pd.isna(prev.get(t)): continue
+    if pd.isna(last.get(t)) or pd.isna(prev.get(t)): NO_PRICE.append(t); continue
+    if abs(last[t] / prev[t] - 1) > .45:          # almost surely a split Yahoo has not worked in yet
+        LEFT_OUT.append([t, round(float(last[t] / prev[t] - 1) * 100, 2)]); continue
     try: cap = yf.Ticker(t).fast_info["shares"] * float(last[t]) / 1e9
-    except Exception: cap = 0
+    except Exception: cap = last_caps().get(t)    # no answer: the last known value, never 0
+    if not cap: NO_PRICE.append(t); continue
     rows.append({"n": t, "full": str(names.get(t, t)), "p": round(float(last[t]), 2),
                  "c": round(float((last[t] / prev[t] - 1) * 100), 2), "cap": round(cap), "sec": str(secs.get(t, ""))})
 if not rows: raise RuntimeError(f"NASDAQ: Yahoo returned no prices for {d_last.date()}")
@@ -223,12 +253,17 @@ ix = yf.download(list(IX), period="10d", progress=False)["Close"]
 for k, lab in IX.items():
     s = ix[k].dropna()
     if k.startswith("^"): s = all_sessions(s, k, ixic_hr if k == "^IXIC" else hourly(k))
+    if k == "KRW=X":
+        days = out["idx"][0]["sd"]                # the KOSPI's days
+        s = seoul_dollar(days)
+        if [str(d.date()) for d in s.index[-2:]] != days[-2:]: continue      # no rate is better than a wrong one
     s = s.tail(6)
     out["idx"].append({"k": k, "n": lab, "v": round(float(s.iloc[-1]), 2),
                        "c": round(float((s.iloc[-1] / s.iloc[-2] - 1) * 100), 2),
                        "d": str(s.index[-1].date()), "spark": [round(float(x), 2) for x in s], "sd": [str(d.date()) for d in s.index]})
 r = ranges(["^IXIC"], d_last).get("^IXIC") or {k: v for k, v in ixic_hr.get(d_last, {}).items() if k != "c"}
 if r: next(i for i in out["idx"] if i["k"] == "^IXIC").update({k: round(v, 2) for k, v in r.items()})
+out["no_price"], out["left_out"] = NO_PRICE, LEFT_OUT
 json.dump(out, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print("ok", {k: (out[k]["date"], out[k]["top"][0]["n"], out[k]["top"][0]["p"], out[k]["top"][0]["c"])
              for k in ["KOSPI", "KOSDAQ", "NASDAQ"]})
