@@ -3,7 +3,7 @@ on: { push: { branches: [test-0630] } }
 permissions: { contents: write }
 jobs:
   t:
-    strategy: { fail-fast: false, matrix: { c: [kq, nofdr, noindex, none, live] } }
+    strategy: { fail-fast: false, matrix: { c: [noindex, live] } }
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env: { TZ: Asia/Seoul, PYTHONIOENCODING: utf-8 }

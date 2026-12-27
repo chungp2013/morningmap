@@ -128,6 +128,7 @@ def krx_index(ix, ysym, start):
         y = yf.download(ysym, start=start, progress=False, auto_adjust=False)
         if isinstance(y.columns, pd.MultiIndex): y.columns = y.columns.get_level_values(0)
         y = y.dropna(subset=["Close"])
+        if len(y) < 2: return pd.DataFrame()
         df = y.loc[(y["High"] > y["Low"]) | (y.index == y.index[-1]), ["Open", "High", "Low", "Close"]]    # flat row: a day off
         print(f"{ix}: the KRX cache is empty, using Yahoo's days", file=sys.stderr)
     return fresh(df, ysym)
