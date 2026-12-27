@@ -3,22 +3,29 @@ on: { push: { branches: [test-0630] } }
 permissions: { contents: write }
 jobs:
   t:
+    strategy: { fail-fast: false, matrix: { c: [kq, both, back, none, live] } }
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 12
     env: { TZ: Asia/Seoul, PYTHONIOENCODING: utf-8 }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.12", cache: pip }
-      - run: pip install -q -r requirements.txt && sudo apt-get install -y -q faketime >/dev/null; rm -rf out; mkdir -p out
-      - name: Prices as they are now, and with the last US daily bars missing
+      - run: pip install -q -r requirements.txt && sudo apt-get install -y -q faketime >/dev/null
+      - name: Friday's brief again at 06:17 (no AI key), or a price refresh now
+        env: { C: "${{ matrix.c }}" }
         run: |
           set +e
-          Q='[.made,.KOSPI.date,.NASDAQ.date,.NASDAQ.hourly,.NASDAQ.n,(.NASDAQ.top[0:3][]|[.n,.p,.c]),(.idx[]|[.k,.d,.v,.c,.o,.h,.l,.spark])]'
-          python collect/brief_data.py out/now.json 2>&1 | tail -1 | tee out/now.log; jq -c "$Q" out/now.json | tee -a out/now.log
-          mv data/brief-2026-12-23.json /tmp/ ; python collect/brief_data.py out/nosaved.json 2>&1 | tail -1 | tee out/nosaved.log; jq -c "$Q" out/nosaved.json | tee -a out/nosaved.log; mv /tmp/brief-2026-12-23.json data/
-          CASE=drop PYTHONPATH=$PWD/t python collect/brief_data.py out/drop.json 2>&1 | tail -1 | tee out/drop.log; jq -c "$Q" out/drop.json | tee -a out/drop.log
-      - if: always()
-        run: |
-          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add out; git commit -qm "test output"; git push
+          cp data/brief-2026-12-25.json /tmp/real.json; [ "$C" = none ] || [ "$C" = live ] || export CASE=$C
+          if [ "$C" = live ]; then PYTHONPATH=$PWD/t python collect/run_daily.py --live; echo "exit $?"; jq -c '[.made,.live,.KOSPI.date,.KOSPI.n,.KOSDAQ.n,.NASDAQ.date,(.idx[]|[.k,.d,.v,.c])]' data/live.json; exit 0; fi
+          date > /dev/null; PYTHONPATH=$PWD/t faketime -f '@2026-12-25 06:17:00' python collect/run_daily.py; echo "exit $?"
+          PYTHONPATH=$PWD/t faketime -f '@2026-12-25 06:17:00' python collect/brief_data.py /tmp/x.json 2>&1 | grep -E "using our own|^ok|Error"
+          python - <<'P'
+          import json
+          a,b=json.load(open("/tmp/real.json")),json.load(open("data/brief-2026-12-25.json"))
+          for m in ("KOSPI","KOSDAQ","NASDAQ"):
+              A={x.get("code",x["n"]):(x["p"],x["c"]) for x in a["all"][m]}; B={x.get("code",x["n"]):(x["p"],x["c"]) for x in b["all"][m]}
+              print(m,a[m]["date"],b[m]["date"],"companies",len(A),len(B),"different",sum(A[k]!=B[k] for k in A if k in B),"adv/dec",(a[m]["adv"],a[m]["dec"]),(b[m]["adv"],b[m]["dec"]))
+          print("index", [(x["k"],x["v"],x["c"],x.get("h")) for x in b["idx"]] == [(x["k"],x["v"],x["c"],x.get("h")) for x in a["idx"]], [(x["k"],x["v"],x["c"]) for x in b["idx"]])
+          P
+          grep -c "" site/2026-12-25.html

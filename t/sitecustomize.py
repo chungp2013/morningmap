@@ -1,14 +1,15 @@
-"""Test only. CASE=drop: Yahoo's daily bars of the last US session are missing, as on the afternoon of Dec 23."""
+"""Test only, on real downloads. CASE: kq = no KOSDAQ prices for the last session (as on 25 Dec 2026), both = none for
+KOSPI either, back = Yahoo and the KRX cache go back a day."""
 import os
-if os.environ.get("CASE") == "drop":
-    import pandas as pd, yfinance as yf
-    real, GONE = yf.download, pd.Timestamp("2026-12-23")
+CASE = os.environ.get("CASE")
+if CASE:
+    import pandas as pd, yfinance as yf, FinanceDataReader as fdr
+    real, dr0, GONE = yf.download, fdr.DataReader, pd.Timestamp("2026-12-24")
     def dl(t, *a, **k):
         d = real(t, *a, **k); L = [t] if isinstance(t, str) else list(t)
-        us = not any(x.endswith((".KS", ".KQ")) or x in ("^KS11", "^KQ11", "KRW=X") for x in L)
-        if k.get("interval") or not (us or "^IXIC" in L): return d
-        d = d.copy()
-        for c in d.columns:
-            if "KRW=X" not in (c if isinstance(c, tuple) else (c,)) and GONE in d.index: d.loc[GONE, c] = float("nan")
-        return d
+        if k.get("interval"): return d
+        stocks = any(x.endswith(".KQ") or (CASE != "kq" and x.endswith(".KS")) for x in L)
+        index = CASE == "back" and any(x in ("^KS11", "^KQ11") for x in L)
+        return d[d.index != GONE] if stocks or index else d
     yf.download = dl
+    if CASE == "back": fdr.DataReader = lambda *a, **k: (lambda d: d[d.index != GONE])(dr0(*a, **k))

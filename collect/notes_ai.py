@@ -34,6 +34,12 @@ def title(d):
     return f"{d.month}월 {d.day}일 ({WD[d.weekday()]})"
 
 
+def night(data):
+    """간밤 (last night) only when the last US session was last night, else its weekday: Mondays, days after a US holiday."""
+    us = dt.date.fromisoformat(data["NASDAQ"]["date"])
+    return "간밤" if (today() - us).days == 1 else WD[us.weekday()] + "요일"
+
+
 def ix(data, m):
     return next(i for i in data["idx"] if i["k"] == IXK[m])
 
@@ -46,7 +52,8 @@ def fallback(data):
     for m in MK:
         top = data[m]["top"]
         hi, lo = max(top, key=lambda s: s["c"]), min(top, key=lambda s: s["c"])
-        brief.append({"m": m, "t": f"상승 {data[m]['adv']} · 하락 {data[m]['dec']} · {hi['n']} {sgn(hi['c'])}, {lo['n']} {sgn(lo['c'])}"})
+        of = "나스닥100" if m == "NASDAQ" else f"시총 상위 {data[m]['n']}종목"      # what was counted, not the whole market
+        brief.append({"m": m, "t": f"{of} 중 상승 {data[m]['adv']} · 하락 {data[m]['dec']} · {hi['n']}\u00a0{sgn(hi['c'])}, {lo['n']}\u00a0{sgn(lo['c'])}"})
     return {"title": title(today()), "headline": head, "brief": brief, "week": [], "refs": [], "mode": "fallback"}
 
 
@@ -187,6 +194,8 @@ def check(out, data, seen):
     head = out.get("headline", "").strip()
     if not head or not pct_ok(head):
         notes.append("headline -> fallback"); head = fallback(data)["headline"]
+    head = head.replace("간밤", night(data))
+    for m in MK: brief[m] = {**brief[m], "t": brief[m]["t"].replace("간밤", night(data))}
     return {"title": title(today()), "headline": head, "brief": [brief[m] for m in MK], "week": [], "refs": []}, notes
 
 

@@ -40,7 +40,27 @@ def check(d, today):
         except Exception: bad.append(f"{m}: no date")
     for i in d.get("idx", []):
         if abs(i.get("c", 0)) > 15: bad.append(f"{i['n']}: index change {i['c']}%")
+    # An index row left over from midday does not fit its 200 companies taken together: the two wrong pages of 21 Dec 2026 were
+    # 1.0 and 1.1 points apart. Tried on 244 trading days up to 24 Dec 2026: no right close is refused (0.34 apart on a calm day,
+    # 0.61 on a day of +18%). KOSDAQ: up to 0.54 on right pages of calm days, so no use there.
+    i = next((i for i in d.get("idx", []) if i["k"] == "KOSPI"), None)
+    rows = [s for s in (d.get("all") or {}).get("KOSPI", []) if s.get("cap")]
+    if i and rows:
+        c = (sum(s["cap"] for s in rows) / sum(s["cap"] / (1 + s["c"] / 100) for s in rows) - 1) * 100
+        if abs(c - i["c"]) > .5 + .1 * abs(i["c"]): bad.append(f"KOSPI: index {i['c']:+.2f}% but its companies together {c:+.2f}%")
     return bad
+
+
+def last_brief(today):
+    f = sorted(p for p in DATA.glob("brief-20*.json") if "." not in p.stem and p.stem[6:] < str(today))
+    return json.load(open(f[-1], encoding="utf-8")) if f else {}
+
+
+def gaps(d, today):
+    """Companies of the last Top 20 without a price now. Yahoo left one out (ask again), or it is halted (the last try goes out)."""
+    o = last_brief(today)
+    big = {s["n"] for m in ("KOSPI", "KOSDAQ", "NASDAQ") for s in (o.get(m) or {}).get("top", [])}
+    return [n for n in d.get("no_price", []) if n in big]
 
 
 def us_late(d, today):
@@ -65,16 +85,17 @@ def main():
         return 0
     bp, npth = DATA / f"brief-{today}.json", DATA / f"notes-{today}.json"
     log("run", today)
+    before = bp.read_bytes() if bp.exists() else None
     for n in range(1, TRIES + 1):
         r = subprocess.run([PY, str(COL / "brief_data.py"), str(bp)], cwd=COL, capture_output=True, text=True, encoding="utf-8", env=ENV)
         if r.returncode == 0:
             d = json.load(open(bp, encoding="utf-8"))
             bad = check(d, today)
             late = d["NASDAQ"].get("hourly", 0)
-            old = us_late(d, today)
-            if not bad and (not (late or old) or n == TRIES): break
+            old, gap = us_late(d, today), gaps(d, today)
+            if not bad and (not (late or old or gap) or n == TRIES): break
             log(f"try {n}: " + ("; ".join(bad) if bad else f"US data is from {d['NASDAQ']['date']}" if old
-                                else f"{late} NASDAQ closes not final yet"))
+                                else f"no price for {', '.join(gap)}" if gap else f"{late} NASDAQ closes not final yet"))
         else:
             bad = ["collector failed: " + (r.stderr or r.stdout).strip().splitlines()[-1][:300]]
             log(f"try {n}: {bad[0]}")
@@ -82,6 +103,11 @@ def main():
     if r.returncode != 0 or bad:
         log("STOP, not built:", "; ".join(bad))
         return 2
+    if d["KOSPI"]["date"] == str(today) and dt.datetime.now(ZoneInfo("Asia/Seoul")).time() < LIVE_END:
+        log("KRX is open: these are no closing prices, so the live page is made instead")
+        bp.write_bytes(before) if before else bp.unlink()      # this morning's brief stays as it was
+        return live()
+    note(d)
     if same_sessions(d, today) and "--force" not in sys.argv:
         log("skip: no new KRX or NASDAQ session since the last brief")
         bp.unlink()
@@ -102,6 +128,11 @@ def main():
     publish(page)
     log(f"done: {page.name} (notes {mode})")
     return 0
+
+
+def note(d):
+    if d.get("no_price"): log("no price, not on the page:", ", ".join(d["no_price"]))
+    if d.get("left_out"): log("impossible change, not on the page:", ", ".join(f"{n} {c}%" for n, c in d["left_out"]))
 
 
 def publish(page):
@@ -133,10 +164,15 @@ def live():
     (no Claude call). The dated morning page is left as it is."""
     now = dt.datetime.now(ZoneInfo("Asia/Seoul"))
     bp, npth = DATA / "live.json", DATA / "live-notes.json"
-    r = subprocess.run([PY, str(COL / "brief_data.py"), str(bp)], cwd=COL, capture_output=True, text=True, encoding="utf-8", env=ENV)
-    if r.returncode != 0:
-        log("STOP, collector failed:", (r.stderr or r.stdout).strip().splitlines()[-1][:300]); return 2
-    d = json.load(open(bp, encoding="utf-8"))
+    for n in (1, 2):
+        r = subprocess.run([PY, str(COL / "brief_data.py"), str(bp)], cwd=COL, capture_output=True, text=True, encoding="utf-8", env=ENV)
+        if r.returncode != 0:
+            log("STOP, collector failed:", (r.stderr or r.stdout).strip().splitlines()[-1][:300]); return 2
+        d = json.load(open(bp, encoding="utf-8"))
+        gap = gaps(d, now.date())
+        if not gap or n == 2: break
+        log(f"no price for {', '.join(gap)}: once more in a minute"); time.sleep(60)
+    note(d)
     bad = check(d, now.date())
     if bad:
         log("STOP, not built:", "; ".join(bad)); return 2
@@ -155,9 +191,9 @@ def live():
         b = DATA / f"brief-{morning[-1].stem[6:]}.json"
         if b.exists() and json.load(open(b, encoding="utf-8"))["NASDAQ"]["date"] == d["NASDAQ"]["date"]:
             us = next((x for x in n.get("brief", []) if x["m"] == "NASDAQ"), None)
-            if us: notes["brief"] = [x for x in fb["brief"] if x["m"] != "NASDAQ"] + [us]
+            if us: notes["brief"] = [x for x in fb["brief"] if x["m"] != "NASDAQ"] + [{**us, "t": us["t"].replace("간밤", notes_ai.night(d))}]
     c = {i["k"]: i["c"] for i in d["idx"]}
-    notes["headline"] = f"코스피 {notes_ai.sgn(c['KOSPI'])} · 코스닥 {notes_ai.sgn(c['KOSDAQ'])}, 간밤 나스닥 {notes_ai.sgn(c['^IXIC'])}"
+    notes["headline"] = f"코스피 {notes_ai.sgn(c['KOSPI'])} · 코스닥 {notes_ai.sgn(c['KOSDAQ'])}, {notes_ai.night(d)} 나스닥 {notes_ai.sgn(c['^IXIC'])}"
     notes["mode"] = "live"
     json.dump(notes, open(npth, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
